@@ -1,5 +1,5 @@
 import { $, icon, icons, el, link, button, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
-import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=6";
+import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=7";
 
 icons(document);
 const storage = {
@@ -140,11 +140,15 @@ function render() {
 }
 function route() {
   const section=location.hash.split("/")[0];
-  const seeding=section==="#seed",hosting=section==="#host" || seeding,archive=location.hash==="#ipfs";
+  const pool=section==="#pool",seeding=section==="#seed",hosting=section==="#host" || seeding || pool,archive=location.hash==="#ipfs";
+  $("poolPanel").hidden=!pool;
   $("seedPanel").hidden=!seeding;
-  $("ipfsPanel").hidden=seeding;
-  $(seeding?"torrentTab":"ipfsTab").setAttribute("aria-current","page");
-  $(seeding?"ipfsTab":"torrentTab").removeAttribute("aria-current");
+  $("ipfsPanel").hidden=seeding || pool;
+  for (const tab of ["torrentTab","ipfsTab","poolTab"]) $(tab).removeAttribute("aria-current");
+  $(pool?"poolTab":seeding?"torrentTab":"ipfsTab").setAttribute("aria-current","page");
+  $("hostTitle").replaceChildren(pool?"Community ":"Keep models ",el("span","",pool?"pool.":"online."));
+  $("hostSubtitle").textContent=pool?"Request a model or lend storage to keep a copy online. No account or GPU needed.":
+    "Share models over IPFS from your browser or seed them with a torrent app. No account or GPU needed.";
   $("modal").close();
   $("hosting").hidden=!hosting;
   $("library").hidden=hosting || archive;
@@ -162,7 +166,7 @@ function route() {
   else $("helpHost").removeAttribute("aria-current");
   if (archive) $("archiveNav").setAttribute("aria-current","page");
   else $("archiveNav").removeAttribute("aria-current");
-  document.title=(seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
+  document.title=(pool?"Community pool":seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
   if (models.length) render();
   if (location.hash!=="#models") window.scrollTo(0,0);
 }
@@ -192,6 +196,7 @@ document.addEventListener("keydown",e=>{
   if (e.key==="/" && !e.ctrlKey && !e.metaKey && !e.altKey && !$("modal").open && e.target.tagName!=="INPUT") {
     e.preventDefault();
     if (!$("hosting").hidden && !$("seedPanel").hidden) return;
+    if (!$("hosting").hidden && !$("poolPanel").hidden) return $("poolModel").focus();
     $(!$("library").hidden?"query":!$("archive").hidden?"archiveQuery":"hostQuery").focus();
   }
 });
@@ -248,6 +253,7 @@ load();
 prepareIPFS().then(()=>{
   if (models.length) render();
 }).catch(()=>{
+  $("poolState").textContent="Registry unavailable. Refresh to try again.";
   $("seedState").textContent="Registry unavailable. Refresh to try again.";
   for (const id of ["hostError","archiveError"]) {
     $(id).textContent="IPFS metadata unavailable. Refresh to retry, or browse Models for direct downloads.";

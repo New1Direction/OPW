@@ -1147,7 +1147,8 @@ retain their own licenses. No model weights are included.
 Browser IPFS host
 ============================================================
 See docs/host-licenses.txt for the packages, licenses and notices
-included in docs/host-session.min.js. Rebuild with browser-host/build.mjs.
+included in docs/host-session.min.js and docs/pool-wire.min.js.
+Rebuild with browser-host/build.mjs.
 
 Torrent listing metadata
 ============================================================

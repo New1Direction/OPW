@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' wss://relay.damus.io wss://relay.primal.net wss://nos.lol; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Browse open model weights from Google, Qwen, OpenAI, Mistral AI and more. Download GGUF files from Hugging Face or IPFS and help host open weights.">
 <meta property="og:title" content="Open weights · repo.ing">
@@ -13,8 +13,8 @@
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="catalog.css?v=2">
-<link rel="stylesheet" href="ipfs.css?v=6">
-<script type="module" src="catalog.js?v=6"></script>
+<link rel="stylesheet" href="ipfs.css?v=7">
+<script type="module" src="catalog.js?v=7"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -34,6 +34,10 @@
   </div>
  </div>
 </header>
+<div id="poolNotice" hidden>
+ <a href="#pool">Volunteer session · View pool</a>
+ <button id="poolQuickStop" type="button">Stop &amp; clear</button>
+</div>
 <div id="sessionNotice" hidden>
  <a href="#host" id="sessionLink">Browser session</a>
  <button id="quickStop" type="button">Stop &amp; clear</button>
@@ -43,7 +47,7 @@
  <div class="hero">
   <div class="intro">
    <h1>Open <span>weights.</span></h1>
-   <p>Get a single GGUF file or explore the <a href="#ipfs">297 entries on IPFS <i data-icon="arrow"></i></a></p>
+   <p>Get a GGUF file, explore <a href="#ipfs">297 IPFS builds</a> or join the <a href="#pool">community pool <i data-icon="arrow"></i></a></p>
    <div class="search">
     <i data-icon="search"></i>
     <input type="search" id="query" aria-label="Search by model or publisher" placeholder="Search by model or publisher" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="120">
@@ -123,13 +127,55 @@
   <div class="hero">
    <div class="intro">
     <h1 id="hostTitle">Keep models <span>online.</span></h1>
-    <p>Share models over IPFS from your browser or seed them with a torrent app. No account or GPU needed.</p>
+    <p id="hostSubtitle">Share models over IPFS from your browser or seed them with a torrent app. No account or GPU needed.</p>
    </div>
    <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
   </div>
   <div class="hostTabs" role="group" aria-label="Hosting network">
+   <a id="poolTab" href="#pool"><i data-icon="layers"></i>Community pool</a>
    <a id="ipfsTab" href="#host"><i data-icon="cube"></i>IPFS hosting</a>
    <a id="torrentTab" href="#seed"><i data-icon="drive"></i>Torrent app <span id="seedTotal" hidden></span></a>
+  </div>
+  <div id="poolPanel" hidden>
+   <div id="poolActions">
+    <section class="poolCard" aria-labelledby="requestTitle">
+     <h2 id="requestTitle"><i data-icon="cube"></i>Request a model</h2>
+     <p>Post a public request for 24 hours. A volunteer with enough space can pick it up automatically.</p>
+     <label for="poolModel">Model to preserve</label>
+     <select id="poolModel" disabled></select>
+     <p id="requestInfo" class="poolNote"></p>
+     <button id="requestModel" class="download" type="button" aria-describedby="poolDisclosure requestInfo" disabled>Request preservation</button>
+     <p id="requestResult" role="status" hidden></p>
+    </section>
+    <section class="poolCard" aria-labelledby="volunteerTitle">
+     <h2 id="volunteerTitle"><i data-icon="drive"></i>Volunteer storage</h2>
+     <p>A small window will download, verify and share one matching folder over IPFS. Its status is public.</p>
+     <label for="poolBudget">Storage budget</label>
+     <select id="poolBudget" disabled></select>
+     <details id="poolChoices"><summary id="eligibleCount">Eligible models and licenses</summary><div id="eligibleModels"></div></details>
+     <button id="volunteerStorage" class="download" type="button" aria-describedby="poolDisclosure eligibleCount" disabled>Volunteer storage</button>
+     <div id="poolSession" hidden>
+      <button id="poolFocus" type="button">Show window <i data-icon="external"></i></button>
+      <button id="poolStop" type="button">Stop &amp; clear</button>
+     </div>
+     <p id="volunteerResult" role="status" hidden></p>
+    </section>
+   </div>
+   <p id="poolDisclosure">Relays and IPFS peers can see your IP address. Hosting uses disk space and upload bandwidth. Leave room for storage overhead and keep the host window open.</p>
+   <div class="poolHeading">
+    <h2>Preservation queue</h2>
+    <span id="poolStatus" role="status">Connecting…</span>
+   </div>
+   <p id="poolStats" hidden></p>
+   <p id="poolState" role="status">Looking for requests…</p>
+   <div id="poolQueue" hidden></div>
+   <p class="hostSource">Requests last 24 hours. Host reports expire in 5 minutes unless renewed. Reports come from volunteers and don’t prove a model is reachable.</p>
+   <details id="poolAbout">
+    <summary>How the pool works</summary>
+    <p>The pool exchanges signed updates using public Nostr relays at relay.damus.io, relay.primal.net and nos.lol. Each session gets a temporary key. Relays can retain public updates past their expiry. Request only models you’re comfortable naming publicly.</p>
+    <p>The pool prefers unclaimed requests, then older ones. Multiple volunteers may host the same folder. Files come from the 6529 registry via IPFS gateways. A folder can include other builds, licenses and notices. The budget covers the folder and its manifest. Allow extra room for storage overhead.</p>
+    <p>Your host window checks the files before sharing. Use Stop &amp; clear to remove the temporary copy. A browser may pause background work. To keep a copy after quitting, use your own <a href="#host">IPFS app</a> or a <a href="#seed">torrent app</a> for a matching build.</p>
+   </details>
   </div>
   <div id="seedPanel" hidden>
    <div class="seedIntro">
@@ -219,7 +265,7 @@
 <footer class="wrap">
  <div><a href="https://repo.ing/" class="brand"><img alt="" width="25" height="25" src="assets/brand-cat.webp"><span>repo.<b>ing</b></span></a>
  <p>Check each model’s license before use or redistribution.</p></div>
- <div><a href="#ipfs">IPFS downloads</a><a href="#seed">Torrents</a><a href="https://github.com/New1Direction/OPW/blob/main/docs/models.json">Catalog data</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices</a></div>
+ <div><a href="#pool">Community pool</a><a href="#ipfs">IPFS downloads</a><a href="#seed">Torrents</a><a href="https://github.com/New1Direction/OPW/blob/main/docs/models.json">Catalog data</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices</a></div>
 </footer>
 <dialog id="modal" aria-labelledby="modalTitle">
  <div class="panel">

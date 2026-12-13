@@ -14,6 +14,18 @@ The archive lists **297 registry entries** from [6529](https://6529.io/ai/models
 
 **28 entries require license review.** Select **Review** and find the exact build on 6529. Where 6529 offers access and you are eligible, review and accept the terms there. Paste its folder and manifest IDs back into the dialog. The site checks their combined hash against the registry locally and keeps the pair only in memory for this page session. That check establishes an ID match only. Eligibility and compliance are the user’s responsibility. Some licenses have territory restrictions.
 
+### [Community hosting pool](https://new1direction.github.io/OPW/#pool)
+
+**Request a copy.** Choose any of the 269 public builds and click **Request preservation**. A relay must acknowledge the signed request before the page calls it published. The model name is public. Requests appear for up to 24 hours. A request cannot guarantee a copy, and relays can drop events or retain them after expiration.
+
+**Volunteer storage.** Choose a budget and click **Volunteer up to 100 MB** or the amount selected. The independent window can wait for a future request. Leave it open and the device awake. It downloads at most one matching folder and one manifest per session, verifies them and shares over IPFS. The default limit is 100 MB. Leave space for browser indexes and network overhead. **Stop & clear** cancels pending work and removes temporary files. Closing the host window or quitting the browser ends browser hosting.
+
+The queue prefers requests without a recent host report and then older requests. Concurrent volunteers may pick the same model. The client only accepts public identifiers from its integrity-pinned catalog. It counts every file in shared folders and never downloads code or weights from a URL in a request. Gated builds remain excluded even if a local user has entered their IDs.
+
+**Privacy and trust.** Opening the pool connects to three public Nostr relays. Relays see IP addresses and can retain signed events. [The client](browser-host/pool-wire.js) generates a new in-memory key for each connection group. No account, real name, credentials or exact storage budget are sent. Requests and volunteer updates use application-specific [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) addressable kind 39429, topic `repo-ing-pool-v1`, and [expiration tags](https://github.com/nostr-protocol/nips/blob/master/40.md). The client also checks expiration locally.
+
+A volunteer reports waiting, copying, local verification or IPFS announcements. Reports are renewed every two minutes and expire after five minutes without renewal. Signatures authenticate the report’s author key only. They cannot prove the user is unique, the model is retrievable, or the volunteer will keep it online. The pool offers no replication guarantee. Signed spam and dishonest reports remain possible. The browser treats reports as hints, bounds event sizes and verification work, and uses a single storage lock.
+
 ### [Help host](https://new1direction.github.io/OPW/#host)
 
 Click **Start hosting** to share the default 26 MB folder, or select other builds first. With **Host window** selected, wait for the message that you can close the catalog tab. The small window now owns the download, storage and IPFS connection. You can minimize it. Leave that window open and your device awake. No installation, terminal, GPU or account is needed.
@@ -30,7 +42,7 @@ In either browser mode, the browser fetches manifests from GitHub and files from
 
 **Advanced · Kubo pin commands** is also available for people running the command-line client. All public entries need about **5.88 TB** before overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage depends on block sharing and IPFS settings.
 
-To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test closes the catalog before retrieving synthetic blocks from the host window over loopback.
+To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test closes the catalog before retrieving synthetic blocks from the host window over loopback. Pool tests exchange signed messages through in-memory relays and use synthetic files. No test publishes a real request.
 
 ```sh
 cd browser-host

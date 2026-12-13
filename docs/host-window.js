@@ -1,6 +1,6 @@
 import { $ } from "./ui.js";
 import { amount } from "./archive.js";
-import { describe, isSupported, ownSession } from "./host-runtime.js";
+import { describe, isSupported, ownSession } from "./host-runtime.js?v=7";
 
 // A link, reload, restored session or embedded page must never start hosting.
 // Accept one live handoff from the exact catalog window. No URL or saved IDs.
@@ -22,7 +22,7 @@ function result(message,bad=false) {
   document.title="Hosting stopped · repo.ing";
 }
 
-async function host({items,bytes,light},port) {
+async function host({items,bytes,light,pool=false},port) {
   const send=event=>port.postMessage(event);
   const control=new AbortController();
   const stop=()=>{
@@ -38,12 +38,12 @@ async function host({items,bytes,light},port) {
   };
   try {
     if (!isSupported() || !Number.isSafeInteger(bytes) || bytes<=0 ||
-        !Array.isArray(items) || !items.some(e=>e.selected)) {
+        !Array.isArray(items) || !items.length || (!pool && !items.some(e=>e.selected))) {
       throw new Error("Unable to start. Check your selection and browser support.");
     }
     const selected=items.filter(e=>e.selected);
     document.documentElement.classList.toggle("light",light===true);
-    $("windowModel").textContent=selected.length===1?selected[0].title || selected[0].name:selected.length+" models";
+    $("windowModel").textContent=pool?"Volunteer storage":selected.length===1?selected[0].title || selected[0].name:selected.length+" models";
     $("windowBytes").textContent=amount(bytes);
     $("sessionResult").hidden=true;
     $("sessionPanel").hidden=false;
@@ -51,12 +51,23 @@ async function host({items,bytes,light},port) {
     port.onmessage=({data})=>{ if (data==="stop") stop(); };
     window.addEventListener("pagehide",leaving,{once:true});
     describe({},bytes);
-    await ownSession(items,bytes,control.signal,event=>{
+    let actual=bytes;
+    const update=event=>{
+      if (event.phase==="matched") {
+        actual=event.bytes;
+        $("windowModel").textContent=event.label;
+        $("windowBytes").textContent=amount(actual);
+      }
       if (event.phase==="owned") $("sessionInfo").textContent=
         "You can close the catalog tab and minimize this window. Keep your device awake. Browsers may pause sharing in the background.";
-      document.title=describe(event,bytes)+" · repo.ing";
-      send(event);
-    });
+      const title=describe(event,actual);
+      document.title=title+" · repo.ing";
+      send({...event,title});
+    };
+    if (pool) {
+      const {volunteer}=await import("./pool-volunteer.js");
+      await volunteer(items,bytes,control.signal,update);
+    } else await ownSession(items,bytes,control.signal,update);
     result("Stopped. Temporary hosting files cleared.");
     send({phase:"closed"});
   } catch (error) {

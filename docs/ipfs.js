@@ -1,7 +1,8 @@
+import { setupPool } from "./pool.js";
 import { setupSeeding } from "./seeding.js";
 import { $, icon, el, link, show, copyLine, fileURL } from "./ui.js";
 import { amount, mark, format, indexEntry, buildArchive } from "./archive.js";
-import { buildPlanner } from "./hosting.js?v=6";
+import { buildPlanner } from "./hosting.js?v=7";
 
 const registry="https://github.com/6529-Collections/6529-ai/blob/9f785a1f8e05595afb31355590e784da61d1c5ec/pins/registry/manifests/";
 const pinned="https://6529.io/ai/models/pinned";
@@ -55,6 +56,7 @@ export async function prepareIPFS() {
   $("hostError").hidden=$("archiveError").hidden=true;
   $("planner").hidden=$("archiveData").hidden=false;
   setupSeeding(rows,planner);
+  setupPool(rows);
 }
 
 function heading(item,title) {
@@ -162,6 +164,11 @@ function openFiles(item,initial,hf) {
   help.onclick=event=>{event.preventDefault();host(item);};
   const info=el("p","note",link(item.url,item.conditional?"6529 license review":"6529 manifest")," · ",
     item.licenseUrl?link(item.licenseUrl,item.license):item.license);
+  if (!item.conditional) {
+    const request=el("a","","Request preservation");
+    request.href="#pool/"+item.name;
+    info.append(" · ",request);
+  }
   if (item.repo) info.append(" · ",link("https://huggingface.co/"+item.repo,"Source"));
   const detail=el("p","note",files.length+(files.length===1?" file":" files")+" · "+amount(item.size)+" · "+
     item.engines.join(", ")+(weights>1?". Get all "+weights+" weight files for this build.":""));

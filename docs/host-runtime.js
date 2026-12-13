@@ -29,7 +29,11 @@ export function describe(event,bytes) {
   let title,detail;
   const {phase}=event;
   $("downloadBar").hidden=phase!=="download";
-  if (phase==="download") {
+  if (phase==="waiting") {
+    title=event.ready?"Waiting for requests":"Connecting to pool";
+    detail=event.ready?"Watching the queue for a model that fits your limit.":
+      "Connecting to the public queue. No files will be downloaded until a request matches.";
+  } else if (phase==="download") {
     $("downloadBar").max=bytes;
     $("downloadBar").value=event.bytes;
     title="Downloading and checking files";
@@ -107,14 +111,27 @@ export function cleanIdle() {
   });
 }
 
-export async function ownSession(items,bytes,signal,report) {
+// Reserve storage exclusively even while waiting. In pool mode the callback
+// returns one catalog-approved job or null if the user stopped volunteering.
+export async function ownSession(items,bytes,signal,report,assign) {
   await navigator.locks.request(lock,{ifAvailable:true},async lease=>{
     if (!lease) throw new Error("Another tab or window is hosting. Stop that session before starting a new one.");
     await clearDatabase();
     await capacity(bytes);
     if (signal.aborted) return;
     report({phase:"owned"});
-    try { await session(items,signal,report); }
+    try {
+      if (assign) {
+        const job=await assign();
+        if (!job || signal.aborted) return;
+        if (!Number.isSafeInteger(job.bytes) || job.bytes<=0 || job.bytes>bytes)
+          throw new Error("The selected folder exceeds your storage limit.");
+        await capacity(job.bytes);
+        items=job.items;
+        report({phase:"matched",label:job.label,bytes:job.bytes});
+      }
+      if (!signal.aborted) await session(items,signal,report);
+    }
     finally { await clearDatabase(); }
   });
 }

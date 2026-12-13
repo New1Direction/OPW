@@ -13,10 +13,16 @@ const result=await build({
 const client=result.outputFiles[0];
 await writeFile(client.path,client.text.replace(/[ \t]+$/gm,""));
 
+const pool=await build({
+  entryPoints:["pool-wire.js"],platform:"browser",bundle:true,format:"esm",target:"es2022",
+  outfile:"../docs/pool-wire.min.js",minify:true,legalComments:"eof",metafile:true,
+  banner:{js:"/* Generated from browser-host/pool-wire.js. Third-party notices in host-licenses.txt */"}
+});
+
 // Only ship notices for modules that contributed code. The last node_modules
 // boundary identifies the installed package even for nested or scoped modules.
 const roots=new Set();
-for (const output of Object.values(result.metafile.outputs)) {
+for (const output of [...Object.values(result.metafile.outputs),...Object.values(pool.metafile.outputs)]) {
   for (const [file,{bytesInOutput}] of Object.entries(output.inputs)) {
     if (!bytesInOutput) continue;
     const root=file.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1];
@@ -57,7 +63,7 @@ for (const dir of [...roots].sort()) {
 // These MIT attributions occur in vendored sources rather than package licenses.
 const sections=[
   "repo.ing browser host · Third-party notices\n"+
-  "Bundled and minified for use in host-session.min.js. Identical notices are\n"+
+  "Bundled for host-session.min.js and pool-wire.min.js. Identical notices are\n"+
   "printed once for the listed packages. For Apache-2.0 OR MIT dependencies,\n"+
   "this distribution uses the Apache License, Version 2.0.",
   await readText("licenses/vendor-MIT.txt")

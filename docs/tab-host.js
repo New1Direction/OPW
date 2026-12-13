@@ -1,16 +1,16 @@
 import { $, el, link } from "./ui.js";
 import { amount } from "./archive.js";
-import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js";
+import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js?v=7";
 
 const windowInfo="You can close this catalog tab. Keep the host window open and your device awake.";
 const tabInfo="Keep this tab open to share. Closing it ends the session.";
 
 // The small window owns the network frame, storage lock and cancellation.
 // The catalog is only a remote control. Losing the port must never stop it.
-function separateSession(child,items,bytes,signal,report) {
+function separateSession(child,items,bytes,signal,report,pool=false) {
   return new Promise((resolve,reject)=>{
     let port,finished=false;
-    const url=new URL("host-window.html",location.href);
+    const url=new URL(pool?"host-window.html?v=7":"host-window.html",location.href);
     function finish(error) {
       if (finished) return;
       finished=true;
@@ -46,7 +46,7 @@ function separateSession(child,items,bytes,signal,report) {
           if (data.phase==="failed") return finish(data.message);
           report(data);
         };
-        child.postMessage({type:"repo.ing.host.start",items,bytes,
+        child.postMessage({type:"repo.ing.host.start",items,bytes,pool,
           light:document.documentElement.classList.contains("light")},url.origin,[port2]);
         clearTimeout(timer);
         window.removeEventListener("message",connect);
@@ -59,6 +59,12 @@ function separateSession(child,items,bytes,signal,report) {
     window.addEventListener("message",connect);
     signal.addEventListener("abort",stop,{once:true});
   });
+}
+
+export function openVolunteer(items,bytes,signal,report) {
+  const child=window.open("host-window.html?v=7","_blank","popup,width=445,height=530,resizable=yes,scrollbars=yes");
+  if (!child) throw new Error("Host window blocked. Allow pop-ups for this site and try again.");
+  return {focus:()=>child.focus(),finished:separateSession(child,items,bytes,signal,report,true)};
 }
 
 export function browserHost(entries,exportList) {
