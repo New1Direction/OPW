@@ -15,7 +15,7 @@ function showReceipt(receipt) {
     link.rel="noopener noreferrer";
     link.target="_blank";
     link.textContent="View reported test run";
-    note.append(link);
+    note.append(link," · Match receipt "+receipt.id.slice(0,12)+"… in the run summary.");
   }
 }
 
@@ -87,7 +87,8 @@ export async function volunteer(entries,budget,signal,report,pilot=false) {
         };
         drain=offerChecks({wire,items:selection,db,report:show,
           signal:AbortSignal.any([signal,checks.signal])});
-        show("Ready for direct checks by another browser.");
+        show(optedIn?"Ready for a remote check. Keep this window open. A signed receipt will appear here if the check succeeds.":
+          "Ready for direct checks by another browser.");
         publish("verified");
       }
       if (event.phase==="network") {

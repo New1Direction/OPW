@@ -140,7 +140,7 @@ function render() {
 }
 function route() {
   const section=location.hash.split("/")[0];
-  const dashboard=section==="#preservation";
+  const dashboard=section==="#preservation",invited=location.hash==="#pool/yolos-tiny";
   const pool=section==="#pool",seeding=section==="#seed",hosting=section==="#host" || seeding || pool || dashboard,archive=location.hash==="#ipfs";
   $("poolPanel").hidden=!pool;
   $("preservationPanel").hidden=!dashboard;
@@ -150,6 +150,7 @@ function route() {
   $(dashboard?"preservationTab":pool?"poolTab":seeding?"torrentTab":"ipfsTab").setAttribute("aria-current","page");
   $("hostTitle").replaceChildren(dashboard?"Preservation ":pool?"Community ":"Keep models ",el("span","",dashboard?"dashboard.":pool?"pool.":"online."));
   $("hostSubtitle").textContent=dashboard?"See which models the community has retrieved in full.":
+    invited?"Share YOLOS Tiny from your browser. Choose Host YOLOS Tiny below to start. No GPU or account needed.":
     pool?"Request a model or lend storage to keep a copy online. No account or GPU needed.":
     "Share models over IPFS from your browser or seed them with a torrent app. No account or GPU needed.";
   $("modal").close();
@@ -169,7 +170,7 @@ function route() {
   else $("helpHost").removeAttribute("aria-current");
   if (archive) $("archiveNav").setAttribute("aria-current","page");
   else $("archiveNav").removeAttribute("aria-current");
-  document.title=(dashboard?"Preservation dashboard":pool?"Community pool":seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
+  document.title=(invited?"Host YOLOS Tiny":dashboard?"Preservation dashboard":pool?"Community pool":seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
   if (models.length) render();
   if (location.hash!=="#models") window.scrollTo(0,0);
 }
