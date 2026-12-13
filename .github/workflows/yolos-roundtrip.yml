@@ -1,0 +1,35 @@
+name: YOLOS Tiny isolated hosting test
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: yolos-tiny-isolated
+  cancel-in-progress: false
+
+jobs:
+  roundtrip:
+    if: >-
+      github.repository == 'New1Direction/OPW' &&
+      github.repository_id == '1495242513' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked test dependencies without lifecycle scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix browser-host --ignore-scripts --no-audit --no-fund
+      - name: Test isolation and verification with synthetic data
+        working-directory: browser-host
+        run: node --test prepare.test.mjs relay.test.mjs retrieval.test.mjs proof.test.mjs
+      - name: Request, host, retrieve, check the dashboard and clear
+        env:
+          PILOT_VISIBILITY: ${{ github.event.repository.visibility }}
+        run: node browser-host/roundtrip/run.mjs
