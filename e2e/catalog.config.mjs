@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url";
 const port=18989;
 const baseURL="http://127.0.0.1:"+port;
 export default defineConfig({
-  testDir:".", testMatch:["catalog.spec.mjs","pool.spec.mjs"], workers:1,
+  testDir:".", testMatch:["catalog.spec.mjs","pool.spec.mjs","pilot.spec.mjs"], workers:1,
   use:{
     baseURL, browserName:"chromium", serviceWorkers:"block", acceptDownloads:false,
     launchOptions:process.env.WL_CHROMIUM_PATH ? {executablePath:process.env.WL_CHROMIUM_PATH} : {}

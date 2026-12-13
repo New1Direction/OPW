@@ -5,12 +5,20 @@ import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js?
 const windowInfo="You can close this catalog tab. Keep the host window open and your device awake.";
 const tabInfo="Keep this tab open to share. Closing it ends the session.";
 
+// The pilot has a single fixed public target. Reject a changed catalog
+// instead of letting an invitation silently opt into the general queue.
+export const pilotUntil=Date.UTC(2026,11,14,19,19,7);
+export const isPilotBuild=item=>item?.name==="yolos-tiny" && item.conditional===false &&
+  item.folderBytes===25_999_288 && item.manifestBytes===2396 &&
+  item.folder==="bafybeie5racfgp5j4aludzjhxm534ycbtutm7jw3zt2k2imlu2odqra22i" &&
+  item.manifest==="bafkreibrmjbz2fufuha4zjk5ut4gog65o4ht6rp26wcc3pwwqpokprxari";
+
 // The small window owns the network frame, storage lock and cancellation.
 // The catalog is only a remote control. Losing the port must never stop it.
-function separateSession(child,items,bytes,signal,report,pool=false) {
+function separateSession(child,items,bytes,signal,report,pool=false,pilot=false) {
   return new Promise((resolve,reject)=>{
     let port,finished=false;
-    const url=new URL(pool?"host-window.html?v=8":"host-window.html",location.href);
+    const url=new URL(pool?"host-window.html?v=9":"host-window.html",location.href);
     function finish(error) {
       if (finished) return;
       finished=true;
@@ -46,7 +54,7 @@ function separateSession(child,items,bytes,signal,report,pool=false) {
           if (data.phase==="failed") return finish(data.message);
           report(data);
         };
-        child.postMessage({type:"repo.ing.host.start",items,bytes,pool,
+        child.postMessage({type:"repo.ing.host.start",items,bytes,pool,pilot,
           light:document.documentElement.classList.contains("light")},url.origin,[port2]);
         clearTimeout(timer);
         window.removeEventListener("message",connect);
@@ -61,10 +69,10 @@ function separateSession(child,items,bytes,signal,report,pool=false) {
   });
 }
 
-export function openVolunteer(items,bytes,signal,report) {
-  const child=window.open("host-window.html?v=8","_blank","popup,width=445,height=530,resizable=yes,scrollbars=yes");
+export function openVolunteer(items,bytes,signal,report,pilot=false) {
+  const child=window.open("host-window.html?v=9","_blank","popup,width=445,height=580,resizable=yes,scrollbars=yes");
   if (!child) throw new Error("Host window blocked. Allow pop-ups for this site and try again.");
-  return {focus:()=>child.focus(),finished:separateSession(child,items,bytes,signal,report,true)};
+  return {focus:()=>child.focus(),finished:separateSession(child,items,bytes,signal,report,true,pilot)};
 }
 
 export function browserHost(entries,exportList) {

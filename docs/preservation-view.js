@@ -1,4 +1,4 @@
-import { $, el, icon } from "./ui.js";
+import { $, el, icon, link } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
 import { sizeOf } from "./pool-plan.js";
 
@@ -70,6 +70,11 @@ function evidence({item,checks,peers},inspect) {
       entry.append(el("p","","Verifier ",el("code","",check.verifier)),
         el("p","","Full check · ",checkedAt(check.created)," · "+check.bytes.toLocaleString()+" bytes · "+
           plural(check.blocks,"block")));
+      if (check.run) {
+        const run=link("https://github.com/New1Direction/OPW/actions/runs/"+check.run,"View reported test run");
+        entry.append(el("p","","Automated check · ",run),
+          el("p","","Compare the receipt ID below with the GitHub run summary to confirm its origin."));
+      } else entry.append(el("p","","Community check"));
       if (check.id) entry.append(el("p","","Receipt ID ",el("code","",check.id)));
     } else entry.append(el("p","","No recent full check for this host."));
     proofs.append(entry);
@@ -93,7 +98,8 @@ function buildRow(row,inspect) {
   const activity=el("div","preservationActivity");
   if (checks.size) {
     const latest=Math.max(...[...checks.values()].map(c=>c.created));
-    activity.append("Last check",el("small","",checkedAt(latest)));
+    const auto=[...checks.values()].some(c=>c.created===latest && c.run);
+    activity.append(auto?"Automated check":"Last check",el("small","",checkedAt(latest)));
   } else if (peers.length) activity.append("Ready to check");
   else if (hosts.size) activity.append(plural(hosts.size,"host report"));
   else if (level>=0) activity.append("No host reports");

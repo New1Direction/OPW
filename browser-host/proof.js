@@ -3,6 +3,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 
 export const topic="repo-ing-pool-v1",kind=39429,day=86400;
+export const pilotName="yolos-tiny";
 export const keyID=value=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
 const signature=value=>typeof value==="string" && /^[a-f0-9]{128}$/.test(value);
 const digest=data=>sha256(new TextEncoder().encode(JSON.stringify(data)));
@@ -60,7 +61,10 @@ export function finishToken(secret,item,host,verifier,nonce,result,created) {
   return JSON.stringify([created,bytesToHex(schnorr.sign(id,secret))]);
 }
 
-export function receipt(item,host,verifier,nonce,result,now) {
+export function receipt(item,host,verifier,nonce,result,now,run) {
+  const automated=run!==undefined;
+  if (automated && (item?.name!==pilotName || typeof run!=="string" || !/^[1-9][0-9]{0,17}$/.test(run)))
+    throw new Error("Invalid pilot run.");
   const [created,sig]=JSON.parse(result.token);
   const data=transfer(item,host,verifier,nonce,result,created);
   if (created>now+30 || created+day<=now || !signature(sig) ||
@@ -68,8 +72,12 @@ export function receipt(item,host,verifier,nonce,result,now) {
     throw new Error("The host receipt was invalid or expired.");
   const {name,folder,manifest}=item,{bytes,blocks}=result;
   const tags=[["d",topic+":check:"+name+":"+host],["t",topic],["expiration",String(created+day)]];
+  // The verifier signs the run reference. A reader can compare the event ID
+  // against the workflow summary. The number alone cannot attest to GitHub.
+  const content=["checked",name,host,folder,manifest,nonce,bytes,blocks,sig];
+  if (automated) content.push(run);
   return {
-    fields:{kind,tags,created_at:created,content:JSON.stringify(["checked",name,host,folder,manifest,nonce,bytes,blocks,sig])},
-    row:{state:"checked",name,host,verifier,created,bytes,blocks}
+    fields:{kind,tags,created_at:created,content:JSON.stringify(content)},
+    row:{state:"checked",name,host,verifier,created,bytes,blocks,...(automated?{run}:{})}
   };
 }

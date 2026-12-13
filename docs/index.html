@@ -13,9 +13,9 @@
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="catalog.css?v=2">
-<link rel="stylesheet" href="ipfs.css?v=8">
+<link rel="stylesheet" href="ipfs.css?v=9">
 <link rel="stylesheet" href="preservation.css?v=8">
-<script type="module" src="catalog.js?v=8"></script>
+<script type="module" src="catalog.js?v=9"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -150,12 +150,19 @@
      <button id="requestModel" class="download" type="button" aria-describedby="poolDisclosure requestInfo" disabled>Request preservation</button>
      <p id="requestResult" role="status" hidden></p>
     </section>
-    <section class="poolCard" aria-labelledby="volunteerTitle">
-     <h2 id="volunteerTitle"><i data-icon="drive"></i>Volunteer storage</h2>
-     <p>A small window will download, verify and share one matching folder over IPFS. Its status is public.</p>
-     <label for="poolBudget">Storage budget</label>
-     <select id="poolBudget" disabled></select>
-     <details id="poolChoices"><summary id="eligibleCount">Eligible models and licenses</summary><div id="eligibleModels"></div></details>
+    <section class="poolCard" id="volunteerCard" aria-labelledby="volunteerTitle">
+     <h2 id="volunteerTitle"><i data-icon="drive"></i><span id="volunteerHeading">Volunteer storage</span></h2>
+     <div id="queueVolunteer">
+      <p>A small window will download, verify and share one matching folder over IPFS. Its status is public.</p>
+      <label for="poolBudget">Storage budget</label>
+      <select id="poolBudget" disabled></select>
+      <details id="poolChoices"><summary id="eligibleCount">Eligible models and licenses</summary><div id="eligibleModels"></div></details>
+     </div>
+     <div id="pilotVolunteer" hidden>
+      <p>Download 26 MB and share YOLOS Tiny over IPFS. Keep the host window open. Peers can see your public IP address and each full check uploads another 26 MB.</p>
+      <p id="pilotWindow" hidden>Hosting allows an automated check from a separate machine. Allow 30 minutes or more. The pilot ends after the first success or by Dec 14, 2026 at 11:19 AM Pacific. A check isn’t guaranteed.</p>
+      <p><a href="https://www.apache.org/licenses/LICENSE-2.0.txt" target="_blank" rel="noopener noreferrer">Apache 2.0 license</a> · <a href="#pool">Volunteer for any model</a></p>
+     </div>
      <button id="volunteerStorage" class="download" type="button" aria-describedby="poolDisclosure eligibleCount" disabled>Volunteer storage</button>
      <div id="poolSession" hidden>
       <button id="poolFocus" type="button">Show window <i data-icon="external"></i></button>

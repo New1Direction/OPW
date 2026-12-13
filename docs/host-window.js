@@ -22,7 +22,7 @@ function result(message,bad=false) {
   document.title="Hosting stopped · repo.ing";
 }
 
-async function host({items,bytes,light,pool=false},port) {
+async function host({items,bytes,light,pool=false,pilot=false},port) {
   const send=event=>port.postMessage(event);
   const control=new AbortController();
   const stop=()=>{
@@ -65,8 +65,8 @@ async function host({items,bytes,light,pool=false},port) {
       send({...event,title});
     };
     if (pool) {
-      const {volunteer}=await import("./pool-volunteer.js?v=8");
-      await volunteer(items,bytes,control.signal,update);
+      const {volunteer}=await import("./pool-volunteer.js?v=9");
+      await volunteer(items,bytes,control.signal,update,pilot);
     } else await ownSession(items,bytes,control.signal,update);
     result("Stopped. Temporary hosting files cleared.");
     send({phase:"closed"});

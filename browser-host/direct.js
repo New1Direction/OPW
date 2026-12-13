@@ -91,9 +91,9 @@ export function offerChecks({wire,items,db,signal,report}) {
   return ()=>done;
 }
 
-export async function checkHost({wire,host,items,signal,onProgress,posting}) {
+export async function checkHost({wire,host,items,signal,onProgress,posting,run,filterSDP=s=>s}) {
   const {name}=items.find(e=>e.selected);
-  if (!wire.active(name,host) || host===wire.pubkey) throw new Error("This host is no longer available.");
+  if (!wire.active(name,host,run!==undefined) || host===wire.pubkey) throw new Error("This host is no longer available.");
   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
   let result;
   try {
@@ -101,10 +101,12 @@ export async function checkHost({wire,host,items,signal,onProgress,posting}) {
       let answered=false;
       wire.onSignal((peer,data)=>{
         if (answered || peer!==host || data?.nonce!==nonce || !valid(data,name,"answer")) return;
+        let sdp;
+        try { sdp=filterSDP(data.sdp); } catch { return; }
         answered=true;
-        pc.setRemoteDescription({type:"answer",sdp:data.sdp}).catch(()=>pc.close());
+        pc.setRemoteDescription({type:"answer",sdp}).catch(()=>pc.close());
       });
-      const sdp=await local(pc,await pc.createOffer(),signal);
+      const sdp=filterSDP(await local(pc,await pc.createOffer(),signal));
       signal.throwIfAborted();
       await wire.sendSignal(host,{type:"offer",name,nonce,sdp});
       await open();
@@ -113,6 +115,6 @@ export async function checkHost({wire,host,items,signal,onProgress,posting}) {
   } finally { wire.onSignal(null); }
   signal.throwIfAborted();
   posting();
-  const acks=await wire.record(name,host,nonce,result);
+  const acks=await wire.record(name,host,nonce,result,run);
   return {acks,bytes:result.bytes,blocks:result.blocks};
 }

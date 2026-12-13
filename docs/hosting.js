@@ -1,7 +1,7 @@
 import { invite } from "./seeding.js";
 import { $, icon, el, link, show, copyLine } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
-import { browserHost } from "./tab-host.js?v=8";
+import { browserHost } from "./tab-host.js?v=9";
 
 // Pinning a folder also pins files from sibling variants. Charge each CID once.
 function plan(items) {

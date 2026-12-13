@@ -460,12 +460,16 @@ body:has(#hosting:not([hidden]) #ipfsPanel:not([hidden]) #planner:not([hidden]))
 .poolCard h2,.poolHeading,#poolSession,.poolIdentity{display:flex;align-items:center;gap:11px}
 .poolCard h2 svg{height:23px;width:23px;color:var(--green)}
 .poolCard p,#poolState,#poolAbout p{font-size:14px;line-height:1.55;margin-top:10px;color:var(--muted);overflow-wrap:anywhere}
-.poolCard h2+p{min-height:3.1em}
+.poolCard h2+p,#queueVolunteer>p{min-height:3.1em}
 .poolCard label{display:block;font-size:13px;font-weight:600;margin:20px 0 8px}
 #poolActions select{display:block;width:100%;max-width:100%;background:var(--raised);height:44px;text-overflow:ellipsis}
 #poolActions .download{width:100%;height:46px;margin-top:17px}
 #volunteerStorage{background:var(--tint);border:1px solid var(--ring);color:var(--green)}
 #volunteerStorage:hover{border-color:var(--green)}
+#poolActions.targeted #volunteerCard{grid-row:1;grid-column:1;border-color:var(--ring)}
+#poolActions.targeted #volunteerStorage{background:var(--mint);color:var(--action);border-color:var(--mint)}
+#poolActions.targeted #volunteerStorage:hover{background:#9ff6c5}
+#poolActions.targeted #requestModel{background:var(--tint);border:1px solid var(--ring);color:var(--green)}
 #requestInfo,#poolChoices,#poolDisclosure,#poolStats,#poolStatus,#poolAbout{color:var(--muted);font-size:13px;line-height:1.6}
 #requestInfo,#poolChoices{margin:9px 0 0}
 #poolPanel summary{cursor:pointer;width:fit-content;color:var(--green)}
@@ -499,12 +503,12 @@ body:has(#hosting:not([hidden]) #ipfsPanel:not([hidden]) #planner:not([hidden]))
 @media(max-width:850px){
  #poolActions{gap:14px}
  .poolCard{padding:17px}
- .poolCard h2+p{min-height:4.65em}
+ .poolCard h2+p,#queueVolunteer>p{min-height:4.65em}
  #poolPanel h2{font-size:21px}
 }
 @media(max-width:700px){
  #poolActions{grid-template-columns:minmax(0,1fr)}
- .poolCard h2+p{min-height:0}
+ .poolCard h2+p,#queueVolunteer>p{min-height:0}
  .poolCard label{margin-top:14px}
  #poolActions .download{margin-top:12px}
  .poolRow{grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -523,7 +527,9 @@ body:has(#hosting:not([hidden]) #ipfsPanel:not([hidden]) #planner:not([hidden]))
 @media(max-width:360px){
  .hostTabs a{font-size:12px;padding:10px 1px}
 }
-#checkInfo{color:var(--green);font-size:13px;line-height:1.45;margin:14px 0}
+#checkInfo,#receiptInfo{color:var(--green);font-size:13px;line-height:1.45;margin:14px 0}
+#receiptInfo{padding:10px 12px;border-radius:9px;background:var(--tint)}
+#receiptInfo a{display:inline;text-decoration:underline}
 #checkProgress{width:100%;height:9px;accent-color:var(--green);margin-top:16px}
 #startCheck{width:100%;margin-top:18px}
 #checkResult{overflow-wrap:anywhere}

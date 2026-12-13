@@ -1,0 +1,65 @@
+name: YOLOS Tiny integration test
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/yolos-integration.yml
+      - browser-host/pilot/**
+  workflow_dispatch:
+  schedule:
+    # A finite release test during the first public request, UTC. The last
+    # event closes the workflow. run.mjs enforces the full year and deadline.
+    - cron: '7,22,37,52 20-23 13 12 *'
+    - cron: '7,22,37,52 0-18 14 12 *'
+    - cron: '7,23 19 14 12 *'
+
+permissions: {}
+concurrency:
+  group: yolos-tiny-first-integration
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: >-
+      github.repository == 'New1Direction/OPW' &&
+      github.repository_id == '1495242513' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.visibility == 'public' &&
+      github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      finished: ${{ steps.test.outputs.finished }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /browser-host/pilot/
+            /docs/direct.min.js
+            /docs/pool-wire.min.js
+            /docs/ipfs.json
+            /package.json
+      - name: Run the one-build retrieval test
+        id: test
+        env:
+          PILOT_VISIBILITY: ${{ github.event.repository.visibility }}
+        run: node browser-host/pilot/run.mjs
+
+  # This separate job runs no repository code and processes no relay data.
+  # Its only operation is disabling this new test after a pass or expiry.
+  finish:
+    if: needs.pilot.outputs.finished == 'true'
+    needs: pilot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: End the time-limited integration test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT repos/New1Direction/OPW/actions/workflows/yolos-integration.yml/disable

@@ -1,14 +1,35 @@
-import { connectPool } from "./pool-wire.min.js?v=8";
-import { assignment, budgets, eligible } from "./pool-plan.js";
+import { connectPool } from "./pool-wire.min.js?v=9";
+import { assignment, budgets, eligible, sizeOf } from "./pool-plan.js";
+import { isPilotBuild, pilotUntil } from "./tab-host.js?v=9";
 import { ownSession, db } from "./host-runtime.js?v=8";
-import { offerChecks } from "./direct.min.js?v=8";
+import { offerChecks } from "./direct.min.js?v=9";
+
+function showReceipt(receipt) {
+  const note=document.getElementById("receiptInfo");
+  note.hidden=!receipt;
+  if (!receipt) return;
+  note.textContent="Full check confirmed by a signed receipt. ";
+  if (/^[1-9][0-9]{0,17}$/.test(receipt.run)) {
+    const link=document.createElement("a");
+    link.href="https://github.com/New1Direction/OPW/actions/runs/"+receipt.run;
+    link.rel="noopener noreferrer";
+    link.target="_blank";
+    link.textContent="View reported test run";
+    note.append(link);
+  }
+}
 
 // This window owns the relay subscription and the IPFS node. Losing the
 // original catalog tab does not cancel a pending or active assignment.
-export async function volunteer(entries,budget,signal,report) {
+export async function volunteer(entries,budget,signal,report,pilot=false) {
   const items=eligible(entries);
-  if (!budgets.includes(budget) || !items.length || entries.length!==items.length)
+  const valid=pilot===true?items.length===1 && isPilotBuild(items[0]) && budget===sizeOf(items[0]):
+    pilot===false && budgets.includes(budget);
+  if (!valid || !items.length || entries.length!==items.length)
     throw new Error("Invalid pool selection. Go back to the catalog.");
+  // Keep the session's consent marker stable so an existing signed receipt
+  // remains countable. The runner enforces the deadline on new tests.
+  const optedIn=pilot && Date.now()<pilotUntil;
   const checks=new AbortController();
   let selection,drain;
   let wire,heartbeat,state="",name="",lastReady,ending=false;
@@ -16,15 +37,26 @@ export async function volunteer(entries,budget,signal,report) {
     if (ending || signal.aborted || !wire || (next===state && !renew)) return;
     state=next;
     // Losing a relay must not interrupt verified local storage or IPFS.
-    wire.report(state,name,!!drain).catch(()=>{});
+    wire.report(state,name,!!drain,optedIn).catch(()=>{});
   }
   function waitForJob() {
     return new Promise((resolve,reject)=>{
       if (signal.aborted) return resolve(null);
       const cancel=()=>resolve(null);
       signal.addEventListener("abort",cancel,{once:true});
+      function start(job) {
+        signal.removeEventListener("abort",cancel);
+        name=job.name;
+        selection=job.items;
+        publish("copying");
+        resolve(job);
+      }
       wire=connectPool(items.map(e=>e.name),snapshot=>{
-        if (signal.aborted || ending || name) return;
+        if (signal.aborted || ending) return;
+        if (name) {
+          showReceipt(snapshot.receipts?.find(r=>r.name===name && r.host===wire.pubkey));
+          return;
+        }
         if (lastReady!==snapshot.ready) {
           lastReady=snapshot.ready;
           report({phase:"waiting",ready:lastReady});
@@ -36,13 +68,12 @@ export async function volunteer(entries,budget,signal,report) {
             publish("waiting");
             return;
           }
-          signal.removeEventListener("abort",cancel);
-          name=job.name;
-          selection=job.items;
-          publish("copying");
-          resolve(job);
+          start(job);
         } catch (error) { reject(error); }
       },{catalog:items});
+      // A targeted click approves exactly this build, even if its original
+      // request expired. No synthetic request is posted to the public queue.
+      if (pilot) start({items:[{...items[0],selected:true}],bytes:budget,name:items[0].name,label:"YOLOS Tiny"});
       heartbeat=setInterval(()=>{ if (state) publish(state,true); },120000);
     });
   }

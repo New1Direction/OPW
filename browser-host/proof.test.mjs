@@ -58,7 +58,7 @@ test("both signatures bind the same peers, challenge, build, roots, counters and
 });
 
 // Independent in-memory relay clients. No real WebSocket is ever opened.
-function network(t) {
+function network(t,model=fixture) {
   t.mock.timers.enable({apis:["setTimeout","setInterval"]});
   const clock={now};
   const tick=(ms=50)=>t.mock.timers.tick(ms);
@@ -72,7 +72,7 @@ function network(t) {
       receive(...message) { this.onmessage({data:JSON.stringify(message)}); }
       close() { this.onclose?.(); }
     }
-    const pool=connectPool([item.name],data=>{latest=data;},{WebSocket:Socket,now:()=>clock.now,catalog:[fixture]});
+    const pool=connectPool([model.name],data=>{latest=data;},{WebSocket:Socket,now:()=>clock.now,catalog:[model]});
     t.after(pool.close);
     for (const ws of sockets) { ws.onopen(); ws.receive("EOSE","pool"); }
     function deliver(e,id="pool") {
@@ -160,6 +160,77 @@ test("a relay cannot replace either signature or change a public receipt with a 
   assert.deepEqual(observer.latest().receipts,[]);
   observer.deliver(genuine);
   assert.equal(observer.latest().receipts.length,1);
+});
+
+// The pilot tests use the same six synthetic blocks as the other tests.
+// Only the build identifier changes to exercise the opt-in protocol.
+const pilot={...fixture,name:"yolos-tiny"},run="49158829018";
+test("automated receipts require explicit live pilot consent and a verifier-signed run reference",async t=>{
+  const {join,clock}=network(t,pilot);
+  const host=join(),client=join(),observer=join(),{name}=pilot;
+  const report=(state,canCheck,consent)=>host.confirm(host.pool.report(state,name,canCheck,consent));
+  assert.equal((await report("copying",true,true)).content,JSON.stringify(["copying",name]));
+  assert.equal((await report("verified",false,true)).content,JSON.stringify(["verified",name]));
+  const manual=await report("verified",true,"true");
+  assert.equal(manual.content,JSON.stringify(["verified",name,"rtc1"]));
+  client.deliver(manual);
+  const result={...counts,token:host.pool.finish(name,client.pubkey,nonce,counts)};
+  const record=id=>client.pool.record(name,host.pubkey,nonce,result,id);
+  await assert.rejects(record(run),/opt-in/);
+  const optIn=await report("verified",true,true);
+  assert.equal(optIn.content,JSON.stringify(["verified",name,"rtc1-pilot"]));
+  client.deliver(optIn);
+  assert.deepEqual(client.latest().reports,[{name,state:"verified",created:optIn.created_at,
+    pubkey:host.pubkey,checkable:true,pilot:true}]);
+  for (const bad of ["0","001",123,"",null,["123"],"1".repeat(19),"123/456","7\n"])
+    await assert.rejects(record(bad),/Invalid pilot run/);
+  const e=await client.confirm(record(run));
+  const fields=JSON.parse(e.content);
+  assert.equal(fields[9],run);
+  const read=()=>observer.pool.receipt(name,host.pubkey);
+  observer.deliver(manual);
+  observer.deliver(e);
+  assert.equal(read(),undefined);
+  assert.deepEqual(observer.latest().receipts,[]);
+  observer.deliver(optIn);
+  observer.deliver(e);
+  assert.deepEqual(read(),{state:"checked",name,host:host.pubkey,verifier:client.pubkey,
+    created:now,...counts,id:e.id,run});
+  assert.deepEqual(observer.latest().receipts,[read()]);
+  assert.deepEqual(client.pool.receipt(name,host.pubkey),read());
+  const outsider=join();
+  outsider.deliver(optIn);
+  fields[9]="49158829019";
+  outsider.deliver({...e,content:JSON.stringify(fields)});
+  fields.pop();
+  outsider.deliver({...e,content:JSON.stringify(fields)});
+  assert.equal(outsider.pool.receipt(name,host.pubkey),undefined);
+  const revoked=await report("verified",true,false);
+  observer.deliver(revoked);
+  observer.deliver(optIn);
+  assert.equal(observer.pool.active(name,host.pubkey),true);
+  assert.equal(read(),undefined);
+  assert.deepEqual(observer.latest().receipts,[]);
+  observer.deliver(await report("sharing",true,true));
+  assert.equal(read().run,run);
+  clock.now+=305;
+  assert.equal(read(),undefined);
+});
+
+test("no other catalog entry may opt into the automated pilot or claim its run",async t=>{
+  const {join}=network(t);
+  const host=join(),client=join(),{name}=fixture;
+  const normal=await host.confirm(host.pool.report("sharing",name,true,true));
+  assert.equal(normal.content,JSON.stringify(["sharing",name,"rtc1"]));
+  client.deliver(normal);
+  assert.equal(client.latest().reports[0].pilot,undefined);
+  const result={...counts,token:host.pool.finish(name,client.pubkey,nonce,counts)};
+  await assert.rejects(client.pool.record(name,host.pubkey,nonce,result,run),/opt-in/);
+  assert.throws(()=>receipt(item,host.pubkey,client.pubkey,nonce,result,now,run),/Invalid pilot run/);
+  const forged=key();
+  client.deliver(sign(forged.secret,forged.pubkey,{kind:normal.kind,tags:normal.tags,created_at:normal.created_at,
+    content:JSON.stringify(["sharing",name,"rtc1-pilot"])}));
+  assert.equal(client.latest().reports.length,1);
 });
 
 test("three relays deliver one encrypted WebRTC offer to the addressed session",async t=>{

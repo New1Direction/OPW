@@ -6,3 +6,4 @@ gen/** linguist-generated=true
 docs/host-session.min.js linguist-generated=true
 docs/host-licenses.txt linguist-generated=true
 docs/pool-wire.min.js linguist-generated=true
+docs/direct.min.js linguist-generated=true

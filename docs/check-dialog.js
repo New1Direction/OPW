@@ -45,7 +45,7 @@ export function inspectPeer(catalog,item,host,wire) {
     status.textContent="Connecting directly to the volunteer…";
     try {
       const result=await checkLease(async()=>{
-        const {checkHost}=await import("./direct.min.js?v=8");
+        const {checkHost}=await import("./direct.min.js?v=9");
         signal.throwIfAborted();
         return checkHost({wire,host:host.pubkey,items,signal,onProgress({bytes,label}){
           progress.value=bytes;
