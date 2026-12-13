@@ -3,3 +3,5 @@ web/dist/app.js linguist-generated=true
 docs/wasm_exec.js linguist-vendored=true
 web/gen/** linguist-generated=true whitespace=-blank-at-eof
 gen/** linguist-generated=true
+docs/host-session.min.js linguist-generated=true
+docs/host-licenses.txt linguist-generated=true

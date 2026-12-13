@@ -1,3 +1,4 @@
+import { item as fixture, payload, readme } from "../browser-host/fixture.mjs";
 import {test as base,expect} from "@playwright/test";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
@@ -215,3 +216,103 @@ for(const fault of ["unavailable","mismatched","unsafe"]){
     await expect(page.locator("#review")).toBeHidden();
   });
 }
+
+test("one click starts an isolated browser session and Stop clears its database",async({page,context,baseURL})=>{
+  // Hold a synthetic response before any data can reach a public peer.
+  let started;
+  const requested=new Promise(resolve=>{started=resolve;});
+  let release;
+  const hold=new Promise(resolve=>{release=resolve;});
+  await context.route("https://raw.githubusercontent.com/6529-Collections/6529-ai/**",async r=>{
+    started();
+    await hold;
+    await r.abort().catch(()=>{});
+  });
+  await page.goto("/#host");
+  await expect(page.locator("#startHost")).toBeEnabled();
+  await expect(page.locator(".bundle input:checked")).toHaveCount(1);
+  await expect(page.locator("#startLabel")).toContainText("26 MB");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.locator("#startHost").click();
+  try {
+    await requested;
+    await expect(page.locator("#sessionPanel")).toBeVisible();
+    const second=await context.newPage();
+    await second.goto(baseURL+"/#host");
+    await second.locator("#startHost").click();
+    await expect(second.locator("#sessionResult")).toContainText("Another tab");
+    await second.close();
+    await page.locator("#all").click();
+    await expect(page.locator("#sessionNotice")).toBeVisible();
+    await page.locator("#quickStop").click();
+    await page.locator("#helpHost").click();
+    await expect(page.locator("#sessionResult")).toContainText("cleared");
+    await expect(page.locator("iframe")).toHaveCount(0);
+    expect(await page.evaluate(async()=>(await indexedDB.databases())
+      .some(d=>d.name==="repo.ing.ipfs.session.v1"))).toBe(false);
+  } finally { release(); }
+});
+
+test("browser host detects a corrupt manifest before requesting any weights",async({page})=>{
+  let count=0;
+  await page.route("https://raw.githubusercontent.com/6529-Collections/6529-ai/**",r=>{
+    count++;
+    const item=available.find(e=>r.request().url().endsWith("/"+e.name+".json"));
+    return r.fulfill({headers:{"access-control-allow-origin":"*"},body:"x".repeat(item.manifestBytes)});
+  });
+  await page.goto("/#host");
+  await page.locator("#startHost").click();
+  await expect(page.locator("#sessionResult")).toContainText("Manifest verification failed");
+  expect(count).toBe(1);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(page.locator("#startHost")).toBeEnabled();
+});
+
+test("storage quota and invalid budgets stop a session before requests",async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator.storage,"estimate",{value:async()=>({quota:100000,usage:2000})});
+  });
+  await page.goto("/#host");
+  await page.locator("#startHost").click();
+  await expect(page.locator("#sessionResult")).toContainText("Not enough browser storage");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.locator("#customGB").fill("0");
+  await expect(page.locator("#startHost")).toBeDisabled();
+  await page.locator("#clearBundles").click();
+  await expect(page.locator("#startHost")).toBeDisabled();
+});
+
+test("bundled host verifies an offline fixture and waits for peers without claiming to share",async({page,baseURL})=>{
+  // Use the deployed bundle with its default transports. Deny all peer traffic,
+  // including WebRTC ICE and WebSockets, and supply the entire folder in memory.
+  await page.addInitScript(()=>{
+    window.RTCPeerConnection=class extends RTCPeerConnection {
+      constructor(config) { super({...config,iceServers:[]}); }
+      setRemoteDescription() { return Promise.reject(new Error("Offline test")); }
+    };
+  });
+  await page.routeWebSocket("**/*",socket=>socket.close());
+  await page.route(/^https:\/\/(dns\.google|cloudflare-dns\.com|delegated-ipfs\.dev)\//,r=>r.abort());
+  const rows=structuredClone(entries);
+  Object.assign(rows.find(e=>e.name==="yolos-tiny"),fixture,{title:"Offline fixture"});
+  const body=JSON.stringify(rows);
+  const integrity="sha256-"+createHash("sha256").update(body).digest("base64");
+  const client=readFileSync(new URL("../docs/ipfs.js",import.meta.url),"utf8")
+    .replace(/sha256-[a-zA-Z0-9+/]+=*/,integrity);
+  await page.route(baseURL+"/ipfs.js?*",r=>r.fulfill({contentType:"text/javascript",body:client}));
+  await page.route(baseURL+"/ipfs.json*",r=>r.fulfill({contentType:"application/json",body}));
+  const files=new Map([["fixture.json","{}"],["README.txt",readme],["fixture.bin",payload]]);
+  const serve=r=>r.fulfill({headers:{"access-control-allow-origin":"*"},
+    body:files.get(new URL(r.request().url()).pathname.split("/").at(-1))});
+  await page.route("https://raw.githubusercontent.com/6529-Collections/6529-ai/**/fixture.json",serve);
+  await page.route("https://ipfs.6529.io/ipfs/"+fixture.folder+"/**",serve);
+  await page.goto("/#host");
+  await expect(page.locator("#selectionTitle")).toContainText("Offline fixture");
+  await page.locator("#startHost").click();
+  await expect(page.locator("#sessionTitle")).toHaveText("Waiting for peers");
+  await expect(page.locator("#sessionDetail")).toContainText("0 of 3 IDs announced");
+  await page.locator("#stopHost").click();
+  await expect(page.locator("#sessionResult")).toContainText("cleared");
+  expect(await page.evaluate(async()=>(await indexedDB.databases())
+    .some(d=>d.name==="repo.ing.ipfs.session.v1"))).toBe(false);
+});

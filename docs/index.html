@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Browse open model weights from Google, Qwen, OpenAI, Mistral AI and more. Download GGUF files from Hugging Face or IPFS and help host open weights.">
 <meta property="og:title" content="Open weights · repo.ing">
@@ -13,8 +13,8 @@
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="catalog.css?v=2">
-<link rel="stylesheet" href="ipfs.css?v=3">
-<script type="module" src="catalog.js?v=3"></script>
+<link rel="stylesheet" href="ipfs.css?v=4">
+<script type="module" src="catalog.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -34,6 +34,10 @@
   </div>
  </div>
 </header>
+<div id="sessionNotice" hidden>
+ <a href="#host" id="sessionLink">Browser session</a>
+ <button id="quickStop" type="button">Stop &amp; clear</button>
+</div>
 <main class="wrap">
  <div id="library">
  <div class="hero">
@@ -119,12 +123,12 @@
   <div class="hero">
    <div class="intro">
     <h1 id="hostTitle">Keep models <span>online.</span></h1>
-    <p>Share open weights over IPFS. You need spare disk space, bandwidth and a computer you can leave on. No GPU required.</p>
+    <p>Share open weights over IPFS from this tab. No install, terminal or GPU needed.</p>
    </div>
    <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
   </div>
   <div id="planner" hidden>
-   <section aria-labelledby="choose">
+   <section aria-labelledby="choose" id="selectionPanel">
     <div class="hostHeading"><h2 id="choose">Choose models</h2><button id="clearBundles" type="button">Clear selection</button></div>
     <div class="hostControls">
      <div class="search"><i data-icon="search"></i><input type="search" id="hostQuery" aria-label="Search models to host" placeholder="Search 297 builds" autocomplete="off" maxlength="150"></div>
@@ -134,20 +138,37 @@
    </section>
    <aside aria-labelledby="capacity">
     <h2 id="capacity">Storage budget</h2>
+    <div id="budgetControls">
     <div id="budgets" role="group" aria-label="Select the smallest bundles that fit"></div>
     <div class="budgetOptions"><label>Budget in GB <input id="customGB" type="number" min="1" max="1000000" step="1" inputmode="numeric"></label><button type="button" id="allPublic">Select all 269 public</button></div>
+    </div>
     <div id="usage" aria-live="polite">
      <div><strong id="used"></strong> <span id="limit"></span></div>
      <progress id="bar" aria-label="Storage used"></progress>
      <p id="hostStatus"></p>
     </div>
-    <p class="hint">Presets fill your budget with the smallest public folders. Edit the GB limit to keep your selection. Shared folders count once. Allow extra space for IPFS overhead.</p>
-    <button id="review" type="button" class="download">Review pin commands <i data-icon="arrow"></i></button>
-    <small>Nothing downloads until you run the commands.</small>
+    <div id="setupHost">
+     <p class="hint" id="shareWarning">Your browser downloads these files and shares them while this tab stays open. This uses disk space and upload bandwidth. Your IP address and content IDs may be public.</p>
+     <details id="selectionDetails">
+      <summary id="selectionTitle"></summary>
+      <div id="selectionSources"></div>
+     </details>
+     <button id="startHost" type="button" class="download" aria-describedby="shareWarning"><i data-icon="drive"></i><span id="startLabel">Start hosting</span></button>
+     <p id="sessionResult" role="status" hidden></p>
+     <button id="review" type="button">Advanced · Kubo pin commands <i data-icon="arrow"></i></button>
+    </div>
+    <div id="sessionPanel" hidden>
+     <div class="sessionState"><span></span><h3 id="sessionTitle" role="status"></h3></div>
+     <p id="sessionDetail"></p>
+     <progress id="downloadBar" aria-label="Download progress"></progress>
+     <p id="sessionInfo">Keep this tab open to share. Closing it ends the session.</p>
+     <button id="stopHost" type="button">Stop &amp; clear files</button>
+    </div>
    </aside>
   </div>
   <p id="hostError" role="status">Loading model bundles…</p>
-  <p class="hostSource">Model folders from <a href="https://6529.io/ai/models/pinned" target="_blank" rel="noopener noreferrer">6529’s IPFS registry <i data-icon="external"></i></a> · <a href="https://docs.ipfs.tech/how-to/pin-files/" target="_blank" rel="noopener noreferrer">How pinning works <i data-icon="external"></i></a></p>
+  <p class="hostSource">Presets fill the budget with public folders. Shared folders count once. Leave room for IPFS overhead.</p>
+  <p class="hostSource">Model folders from <a href="https://6529.io/ai/models/pinned" target="_blank" rel="noopener noreferrer">6529’s IPFS registry <i data-icon="external"></i></a> · <a href="https://docs.ipfs.tech/how-to/pin-files/" target="_blank" rel="noopener noreferrer">How pinning works <i data-icon="external"></i></a> · <a href="host-licenses.txt" target="_blank" rel="noopener noreferrer">Software credits</a></p>
  </section>
 </main>
 <footer class="wrap">

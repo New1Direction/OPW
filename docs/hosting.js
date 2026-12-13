@@ -1,5 +1,6 @@
 import { $, icon, el, link, show, copyLine } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
+import { browserHost } from "./tab-host.js";
 
 // Pinning a folder also pins files from sibling variants. Charge each CID once.
 function plan(items) {
@@ -12,6 +13,7 @@ function plan(items) {
 }
 
 export function buildPlanner(entries,open,authorize) {
+  const browser=browserHost(entries);
   const budgets=[1,10,100,1000,6000];
   const selected=new Set();
   const rows=new Map();
@@ -39,6 +41,7 @@ export function buildPlanner(entries,open,authorize) {
     $("hostStatus").textContent=selected.size+(selected.size===1?" entry":" entries")+" selected · "+
       (valid?amount(Math.abs(left))+(left<0?" over budget":" left"):"Enter a whole GB limit");
     $("review").disabled=!valid || !used || left<0;
+    browser.update(selected,used,!$("review").disabled);
     $("clearBundles").disabled=!used;
     updateList();
   }
@@ -65,6 +68,7 @@ export function buildPlanner(entries,open,authorize) {
     updateSelection();
   }
   function choose(item) {
+    if (browser.active()) return;
     selected.clear();
     selected.add(item);
     $("customGB").value=Math.ceil((item.folderBytes+item.manifestBytes)/1e9);
@@ -123,7 +127,10 @@ export function buildPlanner(entries,open,authorize) {
   $("review").onclick=()=>{
     if (!$("review").disabled) review([...selected]);
   };
-  fit(1);
+  // Keep the first click small. Filling a larger budget is an explicit choice.
+  $("customGB").value=1;
+  selected.add(sorted.find(e=>!e.conditional));
+  updateSelection();
   return {choose,unlock(item){fillRow(item,rows.get(item));updateSelection();}};
 }
 

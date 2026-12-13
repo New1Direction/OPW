@@ -315,3 +315,38 @@
  #formats button{padding:0 5px}
  #archive select{font-size:11.5px}
 }
+
+/* In-tab IPFS sharing */
+#setupHost .hint{margin:16px 0 10px;padding-top:13px;font-size:13px;line-height:1.55}
+#selectionDetails{margin:9px 0 16px;font-size:13px;color:var(--green)}
+#selectionDetails summary{cursor:pointer;overflow-wrap:anywhere}
+#selectionSources{max-height:140px;overflow:auto;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#selectionSources p{padding:8px 0;border-bottom:1px solid var(--line)}
+#selectionSources a{display:inline;color:var(--green)}
+#selectionSources svg{height:13px;width:13px;vertical-align:middle}
+#startHost,#stopHost{width:100%;height:48px;border-radius:9px;font-size:15px;font-weight:650}
+#review{font-weight:500;color:var(--muted);height:34px;font-size:13px;margin:9px auto -7px}
+#review:enabled:hover,#quickStop:hover{color:var(--green)}
+#review svg{width:15px}
+#sessionResult,#sessionDetail,#sessionInfo{font-size:13px;line-height:1.55;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}
+#sessionResult.problem{color:#ffbf9a}
+.light #sessionResult.problem{color:#a7340b}
+#sessionPanel{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.sessionState{display:flex;align-items:center;gap:10px}
+.sessionState h3{font:700 19px/1.35 var(--title);letter-spacing:-.03em}
+.sessionState span{width:10px;height:10px;border-radius:50%;background:#e9b569;box-shadow:0 0 0 4px #e9b56916}
+.connected .sessionState span{background:var(--green);box-shadow:0 0 0 4px var(--tint)}
+#downloadBar{display:block;width:100%;height:13px;accent-color:var(--green);margin-top:12px}
+#stopHost{margin-top:18px;background:var(--raised);border:1px solid var(--line)}
+#stopHost:hover{border-color:var(--green)}
+#sessionNotice{display:flex;justify-content:center;align-items:center;gap:18px;background:var(--tint);border-bottom:1px solid var(--ring);padding:11px;font-size:14px;position:sticky;top:0;z-index:5}
+#sessionLink{color:var(--green)}
+#quickStop{white-space:nowrap;font-weight:600}
+body:has(#hosting:not([hidden])) #sessionNotice{display:none}
+#selectionPanel[inert],#budgetControls[inert]{opacity:.67}
+#hosting .hostSource+.hostSource{margin-top:5px}
+@media(max-width:790px){
+ #setupHost .hint{margin:12px 0 8px;padding-top:10px}
+ #selectionDetails{margin:6px 0 12px}
+ #sessionNotice{font-size:12px}
+}

@@ -1143,3 +1143,8 @@ The catalog in docs/ipfs.json derives from that revision's index,
 manifests and file table. It combines selected metadata, computes folder
 sizes and omits conditional content identifiers. Individual model files
 retain their own licenses. No model weights are included.
+
+Browser IPFS host
+============================================================
+See docs/host-licenses.txt for the packages, licenses and notices
+included in docs/host-session.min.js. Rebuild with browser-host/build.mjs.

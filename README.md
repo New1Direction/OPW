@@ -16,9 +16,22 @@ The archive lists **297 registry entries** from [6529](https://6529.io/ai/models
 
 ### [Help host](https://new1direction.github.io/OPW/#host)
 
-Presets fill a storage budget with public builds. Use the GB field to change the budget without changing your choices. Search or filter the list to pick individual builds. Review licenses, required notices and pin commands before running them on your own IPFS node. The site never runs commands. Hosting all public entries requires about **5.88 TB** before IPFS overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage can vary with block sharing and local IPFS settings.
+Click **Start hosting** to share the default 26 MB folder, or select other builds first. Use a current desktop browser and leave this tab open. No installation, terminal, GPU or account is needed. Review each license and its redistribution terms, including sibling builds in shared folders. Presets fill the selected budget with public models. Changing the GB field preserves your selection.
 
-Leave your node online to serve other people. This uses upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/). No GPU is required.
+Your browser fetches manifests from GitHub and files from IPFS gateways. It checks byte counts, SHA-256 hashes and IPFS content IDs, then pins the verified data in temporary browser storage and starts a Helia node. It never executes model code. Gateways can see requests. Hosting uses disk space and upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/).
+
+**Sharing on IPFS** means the node has a relay address and has sent at least one provider announcement. Peer discovery, relay availability and downloads depend on network conditions. A browser can suspend a background tab. **Stop & clear files** ends the session and removes the temporary copy. Closing the tab ends sharing. If cleanup is interrupted, the next visit tries to clear leftover blocks.
+
+For continuous hosting, use **Advanced · Kubo pin commands** on a node that stays online. All public entries need about **5.88 TB** before overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage depends on block sharing and IPFS settings.
+
+To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test transfers synthetic blocks over loopback.
+
+```sh
+cd browser-host
+npm ci --ignore-scripts
+npm run build
+npm test
+```
 
 ### Check or update the catalog
 
