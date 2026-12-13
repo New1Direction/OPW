@@ -1119,3 +1119,16 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Open weights library assets
+============================================================
+The Space Grotesk font is distributed under the SIL Open Font License 1.1.
+Copyright 2020 The Space Grotesk Project Authors.
+The complete license accompanies the font in docs/assets/OFL.txt.
+
+Model logos from @lobehub/icons-static-svg 1.107.0
+https://github.com/lobehub/lobe-icons
+MIT License. Copyright (c) 2023 LobeHub.
+See docs/assets/icons/LICENSE.txt for the full text.
+Model names and marks identify their respective publishers.
+Model files are hosted externally and retain their respective license terms.

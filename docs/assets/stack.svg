@@ -1,0 +1,86 @@
+<svg viewBox="0 0 600 270" xmlns="http://www.w3.org/2000/svg" fill="none">
+ <defs>
+  <radialGradient id="ambient">
+   <stop stop-color="#4affaf" stop-opacity=".22"/>
+   <stop offset=".53" stop-color="#3dda8f" stop-opacity=".09"/>
+   <stop offset="1" stop-color="#39ec9f" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="edge"><stop offset=".35" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+  <mask id="fade"><ellipse cx="314" cy="143" rx="295" ry="140" fill="url(#edge)"/></mask>
+  <pattern id="grid" width="40" height="20" patternUnits="userSpaceOnUse">
+   <path d="M0 0l40 20M40 0 0 20" stroke="#7ad59c" stroke-opacity=".31" stroke-width=".65"/>
+   <circle cx="20" cy="10" r=".9" fill="#9df7be"/>
+  </pattern>
+  <pattern id="micro" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 0h5v5" stroke="#fff" stroke-opacity=".25" stroke-width=".6"/></pattern>
+  <pattern id="pins" width="5" height="14" patternUnits="userSpaceOnUse"><path d="M1 1v12" stroke="#b7ffd5" stroke-width="1.4"/></pattern>
+  <linearGradient id="top" x2="1" y2="1">
+   <stop stop-color="#c6ffe2"/><stop offset=".34" stop-color="#91ffbf"/><stop offset=".76" stop-color="#47da99"/><stop offset="1" stop-color="#a1ffdf"/>
+  </linearGradient>
+  <linearGradient id="base" x2=".95" y2=".2">
+   <stop stop-color="#438c70"/><stop offset=".42" stop-color="#1b4237"/><stop offset=".8" stop-color="#103128"/><stop offset="1" stop-color="#2d926a"/>
+  </linearGradient>
+  <linearGradient id="side">
+   <stop stop-color="#419d70"/><stop offset=".035" stop-color="#1e5843"/><stop offset=".46" stop-color="#123126"/><stop offset=".5" stop-color="#4caa82"/>
+   <stop offset=".55" stop-color="#0d2b24"/><stop offset=".95" stop-color="#0e211f"/><stop offset="1" stop-color="#247454"/>
+  </linearGradient>
+  <linearGradient id="rim">
+   <stop stop-color="#b6ffdf"/><stop offset=".05" stop-color="#61dcaa"/><stop offset=".44" stop-color="#259d68"/>
+   <stop offset=".5" stop-color="#8ffbc5"/><stop offset=".55" stop-color="#21845a"/><stop offset=".9" stop-color="#134b3d"/><stop offset="1" stop-color="#48cd87"/>
+  </linearGradient>
+  <filter id="glow" x="-50%" y="-90%" width="200%" height="280%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="spot" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  <path id="plate" d="M-106-5-10-53Q0-58 10-53L106-5Q116 0 106 5L10 53Q0 58-10 53L-106 5Q-116 0-106-5Z"/>
+  <path id="wall" d="M-111 0v18q0 3 5 5l96 48q10 5 20 0l96-48q5-2 5-5V0"/>
+  <path id="front" d="M-111 0q0 3 5 5l96 48q10 5 20 0l96-48q5-2 5-5"/>
+  <g id="led"><circle r="5" fill="#48ff9e" filter="url(#spot)"/><circle r="2.2" fill="#a6ffd0"/></g>
+  <g id="chip">
+   <use href="#wall" fill="url(#side)" stroke="#52b787"/>
+   <use href="#plate" fill="url(#base)" stroke="#63c595"/>
+   <use href="#front" y="2" stroke="#baffdb" stroke-width=".8"/>
+   <use href="#front" y="16" stroke="#65ffb3" stroke-width="2.2" filter="url(#spot)"/>
+   <use href="#front" y="16" stroke="#a0ffca"/>
+   <g transform="matrix(1 .5 0 1 -99 11)">
+    <rect width="55" height="8" rx="2" fill="url(#pins)" opacity=".6"/>
+    <path d="M75 4h9" stroke="#97ffba" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="69" cy="4" r="1.65" fill="#c0ffe1"/>
+   </g>
+   <g transform="matrix(1 -.5 0 1 17 57)">
+    <rect width="80" height="9" rx="2" fill="url(#pins)" opacity=".48"/>
+   </g>
+  </g>
+  <g id="cube" stroke="#73e6a5" stroke-width="1" stroke-linejoin="round">
+   <path d="M-12-6 0-12 12-6 0 0Z" fill="#6ccf9a" fill-opacity=".5"/>
+   <path d="M-12-6V7L0 13V0Z" fill="#358b65" fill-opacity=".7"/>
+   <path d="M12-6V7L0 13V0Z" fill="#1c4c3c" fill-opacity=".75"/>
+   <path d="M-12 7 0 1 12 7M0 1v-13" opacity=".45" stroke-dasharray="2 2"/>
+  </g>
+  <path id="star" fill="#a6ffd1" d="M0-6 1-1 6 0 1 1 0 6-1 1-6 0-1-1Z"/>
+ </defs>
+ <ellipse cx="316" cy="129" rx="280" ry="138" fill="url(#ambient)"/>
+ <path d="M0 0h600v270H0z" fill="url(#grid)" mask="url(#fade)"/>
+ <g stroke="#47b785" stroke-width="1" stroke-linejoin="round">
+  <path d="m47 160 76-38 57 28 64-32M73 195l94-47 84 42m-90-127 91 46M372 183l87-43 50 25 80-40M378 110l86-43 47 23 52-26" opacity=".66"/>
+  <path d="M99 62v48l153 76M189 68l61-31m138 16 73 36 52-26v-25M355 218l61 30m37-81 53 26M116 220l71-35 32 16 35-18" stroke-dasharray="3 5" opacity=".78"/>
+  <path d="m93 171 30-15 76 38 39-20M422 122l63-32m-43 95 40-20 43 21 36-18" opacity=".55"/>
+ </g>
+ <use href="#cube" x="133" y="97"/><use href="#cube" x="486" y="76"/><use href="#cube" transform="translate(461 191) scale(.7)"/>
+ <use href="#led" x="180" y="150"/><use href="#led" x="509" y="165"/><use href="#led" x="511" y="90"/><use href="#led" x="123" y="156"/>
+ <use href="#star" x="84" y="119"/><use href="#star" x="448" y="42"/><use href="#star" x="200" y="57"/><use href="#star" x="541" y="129"/><use href="#star" x="167" y="208"/><use href="#star" x="382" y="228"/>
+ <g transform="translate(307 91)">
+  <use href="#plate" y="97" fill="#47fb9e" opacity=".3" filter="url(#glow)"/>
+  <use href="#plate" y="90" stroke="#68df98" opacity=".45" stroke-dasharray="2 3"/>
+  <use href="#chip" y="68"/>
+  <use href="#front" y="60" stroke="#61ffa3" stroke-width="9" filter="url(#glow)"/>
+  <use href="#chip" y="34"/>
+  <use href="#front" y="26" stroke="#49ffab" stroke-width="11" filter="url(#glow)"/>
+  <use href="#wall" fill="url(#rim)" stroke="#9dfac2"/>
+  <use href="#front" y="15" stroke="#78ffb4" stroke-width="1.4"/>
+  <use href="#plate" fill="url(#top)" stroke="#c1ffda"/>
+  <use href="#plate" transform="scale(.91)" fill="url(#micro)" stroke="#ecfff2" opacity=".9"/>
+  <path d="m-98 13 34 17m4 2 11 5m88 4 32-16" stroke="#0f6448" stroke-width="2" stroke-linecap="round"/>
+  <g transform="matrix(.87 .435 -.87 .435 0 0)">
+   <path fill="#092c23" d="M-34-13Q-39-31-33-40Q-30-44-14-30Q0-34 14-30Q30-44 33-40Q39-31 34-13C55 15 33 32 0 32S-55 15-34-13Z"/>
+   <path d="M-26 3q2-8 9-8t9 8m16 0q2-8 9-8t9 8M-6 12q4 6 6 0 2 6 6 0m-7-3h2" stroke="#95ffd0" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5"/>
+  </g>
+ </g>
+</svg>

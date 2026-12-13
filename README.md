@@ -1,8 +1,28 @@
-# OPW · Weightlink v2
+# repo.ing · Open weights
+
+**[Browse the model library](https://new1direction.github.io/OPW/)**
+
+Pick a text model, select a GGUF file and use **Download** to retrieve it directly from Hugging Face. Search by model or publisher, filter by file size or task, and save models in your browser. Opening the catalog never requests any weights. The site has no account system. Hugging Face serves the file and receives the download request.
+
+Select a model name to see its original repository, GGUF uploader, license, pinned revision, SHA-256 digest and resumable curl command. Some GGUF files come from community contributors. File size refers to disk space. Check runtime compatibility, memory needs and license terms before use.
+
+### Check or update the catalog
+
+Edit [models.json](docs/models.json) using existing entries as examples. Each file must be a standalone text GGUF in a public repository at an immutable commit. Keep split archives and vision adapters out of the single-file list.
+
+```sh
+python3 -B scripts/check-models.py
+python3 -B scripts/check-models.py --online
+python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
+```
+
+The online check reads Hugging Face repository metadata and makes anonymous HEAD requests through the download redirects. It compares sizes and published hashes without transferring or executing weights. For independent verification after downloading, use `shasum -a 256 "model.gguf"` on macOS or `sha256sum "model.gguf"` on Linux and compare all 64 hexadecimal characters.
+
+## Weightlink v2 · Separate protocol preview
 
 Weightlink lets a client send an encrypted request through a relay to a provider running an existing text model. Clients can use the protocol without a Weightlink account. The provider opens an outbound connection and signs the final usage receipt.
 
-**[Try the browser lab](https://new1direction.github.io/OPW/)** · [Download the node](https://github.com/New1Direction/OPW/releases) · [Read the protocol](PROTOCOL.md)
+**[Try the browser lab](https://new1direction.github.io/OPW/lab.html)** · [Download the node](https://github.com/New1Direction/OPW/releases) · [Read the protocol](PROTOCOL.md)
 
 This is a **developer preview**. The browser lab runs a client, a relay transcript and a simulated provider in one tab. It uses the Go protocol compiled to WebAssembly. Edit the example, select **Encrypt & send**, then try **Flip a bit**. The test changes the encrypted request and shows the provider rejecting it. All replies are simulated. The site serves static files only.
 
