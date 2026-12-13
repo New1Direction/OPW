@@ -4,7 +4,7 @@ Use one `*sdk.Provider` per model server. Call `Serve` once per relay with the s
 
 ## Try the simulator
 
-This example needs Go 1.26. It makes no model calls. Both the registration and the signed receipts identify a simulation. The sample digest describes the fixture.
+This example needs Go 1.26.12. It makes no model calls. Both the registration and the signed receipts identify a simulation. The sample digest describes the fixture.
 
 From the repository root, start a local relay with `go run . relay`. Leave it running. In a second terminal, save the following program as `example/main.go` under the same Go module and run `go run ./example` from the repository root.
 

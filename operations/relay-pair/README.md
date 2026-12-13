@@ -15,7 +15,7 @@ The pilot directory accepts unverified listings including simulations. The clien
 
 ## 1 · Build and inspect locally
 
-From the repository root on Apple silicon or Linux x86-64, run [the build script](../../scripts/build.sh) with Go 1.26 and `shasum` installed. This produces the Linux relay binary and `SHA256SUMS`. The checksums detect later changes to these files. They cannot authenticate the original source. The tests use Python 3.9+ and synthetic data.
+From the repository root on Apple silicon or Linux x86-64, run [the build script](../../scripts/build.sh) with Go 1.26.12 and `shasum` installed. This produces the Linux relay binary and `SHA256SUMS`. The checksums detect later changes to these files. They cannot authenticate the original source. The tests use Python 3.9+ and synthetic data.
 
 ```sh
 ./scripts/build.sh

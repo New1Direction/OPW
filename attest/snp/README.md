@@ -4,7 +4,7 @@ The [joint verifier](JOINT.md) issues short-lived grants only after checking CPU
 
 ## Build and run the CPU-only diagnostic
 
-From this directory, use Go 1.26. The initial build may need access to the Go package proxy. After caching the dependencies, run the tests and build offline.
+From this directory, use Go 1.26.12. The initial build may need access to the Go package proxy. After caching the dependencies, run the tests and build offline.
 
 ```sh
 go mod download

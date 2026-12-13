@@ -2,7 +2,7 @@
 
 Weightlink lets a client send an encrypted request through a relay to a provider running an existing text model. Clients can use the protocol without a Weightlink account. The provider opens an outbound connection and signs the final usage receipt.
 
-**[Try the browser lab](https://new1direction.github.io/OPW/)** · [Download the node](https://github.com/New1Direction/OPW/releases/tag/v0.1.0) · [Read the protocol](PROTOCOL.md)
+**[Try the browser lab](https://new1direction.github.io/OPW/)** · [Download the node](https://github.com/New1Direction/OPW/releases) · [Read the protocol](PROTOCOL.md)
 
 This is a **developer preview**. The browser lab runs a client, a relay transcript and a simulated provider in one tab. It uses the Go protocol compiled to WebAssembly. Edit the example, select **Encrypt & send**, then try **Flip a bit**. The test changes the encrypted request and shows the provider rejecting it. All replies are simulated. The site serves static files only.
 
@@ -10,7 +10,7 @@ There is no hosted inference service, permanent public relay pair, verified hard
 
 ## Run the node
 
-Download the node archive from the [preview release](https://github.com/New1Direction/OPW/releases/tag/v0.1.0), verify its SHA-256 digest against the published checksum and extract it. Use these commands from the extracted directory.
+Download the node archive from the [preview release](https://github.com/New1Direction/OPW/releases), verify its SHA-256 digest against the published checksum and extract it. Use these commands from the extracted directory.
 
 | Platform | Start the local console |
 | --- | --- |
@@ -39,7 +39,7 @@ Opening the [operator console](nodeui/README.md) reads hardware information and 
 
 ## Build and test
 
-Use Go 1.26, Node.js 22+, npm, Python 3 and `shasum`. The race tests require a C toolchain. The normal Go build embeds the checked-in web client. Run `npm run build` after editing that client.
+Use Go 1.26.12, Node.js 22+, npm, Python 3 and `shasum`. The race tests require a C toolchain. The normal Go build embeds the checked-in web client. Run `npm run build` after editing that client.
 
 ```sh
 git clone https://github.com/New1Direction/OPW.git

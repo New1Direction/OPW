@@ -7,3 +7,7 @@ Please use [private vulnerability reporting](https://github.com/New1Direction/OP
 If a credential was exposed, revoke or rotate it at the issuer immediately. Deleting a file or commit alone cannot revoke a credential.
 
 See the [protocol trust boundaries](PROTOCOL.md#trust-and-interoperability) and [hardware verification limits](operations/verification.md) before testing a provider.
+
+## Before publishing a release
+
+Run `./scripts/check.sh` in a clean checkout. With Gitleaks and govulncheck installed, run `./scripts/security.sh` against the release commit. It checks the local Git history and queries the public Go and npm advisory services. Scan and unpack the actual release archives separately. Check that the Go version embedded in each binary matches the patched toolchain used in testing. Scanners can miss vulnerabilities and credentials.

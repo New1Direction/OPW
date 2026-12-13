@@ -4,7 +4,7 @@ Run this command **inside the measured Linux amd64 AMD SEV-SNP guest** with read
 
 ## Build
 
-From the separate `attest/snp` module, cache Go 1.26 dependencies before taking the build environment offline. Include the resulting executable in the independently reviewed guest image.
+From the separate `attest/snp` module, cache Go 1.26.12 dependencies before taking the build environment offline. Include the resulting executable in the independently reviewed guest image.
 
 ```sh
 go mod download
