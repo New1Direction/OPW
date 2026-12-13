@@ -1,11 +1,13 @@
+import { setupLimits, meter } from "./limits-ui.js";
+import { scriptRisk } from "./script-risk.js";
 import { $, el, link } from "./ui.js";
 import { amount, mark, format } from "./archive.js";
-import { isSupported } from "./host-runtime.js?v=8";
-import { openVolunteer, isPilotBuild, pilotUntil } from "./tab-host.js?v=9";
+import { isSupported } from "./host-runtime.js?v=10";
+import { openVolunteer, isPilotBuild, pilotUntil } from "./tab-host.js?v=10";
 import { eligible, budgets, sizeOf } from "./pool-plan.js";
 
-import { createDashboard } from "./preservation-view.js?v=9";
-import { inspectPeer } from "./check-dialog.js?v=9";
+import { createDashboard } from "./preservation-view.js?v=10";
+import { inspectPeer } from "./check-dialog.js?v=10";
 
 const dashboard=()=>location.hash.split("/")[0]==="#preservation";
 const inPool=()=>location.hash.split("/")[0]==="#pool";
@@ -67,7 +69,8 @@ export function setupPool(entries) {
   const items=new Map(catalog.map(e=>[e.name,e]));
   const target=items.get("yolos-tiny");
   const model=$("poolModel"),request=$("requestModel"),budget=$("poolBudget"),join=$("volunteerStorage");
-  let wire,starting=false,pending=false,host,controller;
+  const limits=setupLimits("pool");
+  let connected=false,wire,starting=false,pending=false,host,controller;
   const renderDashboard=createDashboard(catalog,(e,r)=>{if (wire && dashboard()) inspectPeer(catalog,e,r,wire);});
   const empty={online:0,ready:0,requests:[],reports:[],receipts:[]};
   let snapshot=empty;
@@ -88,6 +91,8 @@ export function setupPool(entries) {
     const item=items.get(model.value);
     request.disabled=!item || pending || !wire;
     result("requestResult","");
+    $("requestRisk").textContent=item?scriptRisk(item):"";
+    $("requestRisk").hidden=!$("requestRisk").textContent;
     if (!item) return result("requestInfo","Choose a public build. This link didn’t match the catalog.",true);
     result("requestInfo",item.publisher+" · "+item.license+" · "+amount(sizeOf(item))+
       (item.folderBytes>item.size?" shared folder":" with manifest"));
@@ -102,6 +107,8 @@ export function setupPool(entries) {
     join.setAttribute("aria-describedby",pilot?"pilotVolunteer poolDisclosure":"poolDisclosure eligibleCount");
     clearTimeout(expiry);
     if (pilot) {
+      limits.update(sizeOf(target));
+      $("poolRisks").hidden=true;
       const remaining=pilotUntil-Date.now();
       $("pilotWindow").hidden=remaining<=0;
       if (remaining>0 && remaining<=2147483647) expiry=setTimeout(()=>$("pilotWindow").hidden=true,remaining);
@@ -113,9 +120,13 @@ export function setupPool(entries) {
     }
     const limit=Number(budget.value);
     const choices=catalog.filter(item=>sizeOf(item)<=limit);
+    limits.update(limit);
+    const flagged=choices.filter(scriptRisk);
+    $("poolRisks").hidden=!flagged.length;
+    $("poolRisks").textContent=flagged.length+" eligible "+(flagged.length===1?"folder has":"folders have")+" code warnings. Hosting shares the files without running them.";
     $("eligibleCount").textContent=choices.length+" eligible builds · View licenses";
     $("eligibleModels").replaceChildren(...choices.map(e=>el("p","",link(e.url,e.name)," · "+amount(sizeOf(e))+
-      " · ",e.licenseUrl?link(e.licenseUrl,e.license):e.license)));
+      " · ",e.licenseUrl?link(e.licenseUrl,e.license):e.license,scriptRisk(e)?el("small","scriptRisk",scriptRisk(e)):"")));
     join.disabled=!isSupported() || !choices.length || !budgets.includes(limit);
     join.textContent="Volunteer up to "+amount(limit);
     if (!isSupported()) result("volunteerResult","Open a current desktop browser to volunteer.",true);
@@ -123,9 +134,19 @@ export function setupPool(entries) {
   model.onchange=selectModel;
   budget.onchange=updateLimit;
   updateLimit();
-  async function route() {
+  const toggle=$("relayToggle");
+  toggle.disabled=false;
+  toggle.onclick=event=>{
+    if (!event.isTrusted || top!==self || pending || (!inPool() && !dashboard())) return;
+    connected=!connected;
+    if (!connected) disconnect();
+    route(true);
+  };
+  async function route(keepSelection=false) {
+    $("relayPrivacy").hidden=!inPool() && !dashboard();
     if (!inPool() && !dashboard()) {
-      if (!pending) disconnect();
+      connected=false;
+      disconnect();
       return;
     }
     render(snapshot);
@@ -135,15 +156,23 @@ export function setupPool(entries) {
         updateLimit();
       }
       const [,name,...extra]=location.hash.split("/");
-      if (name!==undefined) model.value=extra.length?"":name;
-      else if (!model.value) model.selectedIndex=0;
+      if (keepSelection!==true) {
+        if (name!==undefined) model.value=extra.length?"":name;
+        else if (!model.value) model.selectedIndex=0;
+      }
       if (!pending) selectModel();
+    }
+    toggle.textContent=connected?"Disconnect relays":"Connect to relays";
+    if (!connected) {
+      $("poolStatus").textContent=$("preservationStatus").textContent="Disconnected";
+      result("poolState","Connect to relays to view public requests. Volunteering connects its own window.");
+      return;
     }
     if (wire || starting) return;
     starting=true;
     try {
-      const {connectPool}=await import("./pool-wire.min.js?v=9");
-      if (!inPool() && !dashboard()) return;
+      const {connectPool}=await import("./pool-wire.min.js?v=10");
+      if (!connected || (!inPool() && !dashboard())) return;
       wire=connectPool([...items.keys()],render,{catalog});
       request.disabled=!items.has(model.value);
     } catch {
@@ -154,14 +183,14 @@ export function setupPool(entries) {
   }
   window.addEventListener("hashchange",route);
   window.addEventListener("libraryreset",route);
-  window.addEventListener("pagehide",disconnect);
+  window.addEventListener("pagehide",()=>{connected=false;disconnect();});
   window.addEventListener("pageshow",event=>{if (event.persisted) route();});
   route();
 
   request.onclick=async event=>{
     if (!event.isTrusted || top!==self || !inPool() || pending || !wire || !items.has(model.value)) return;
     const item=items.get(model.value);
-    pending=model.disabled=request.disabled=true;
+    toggle.disabled=pending=model.disabled=request.disabled=true;
     result("requestResult","Waiting for a relay to confirm…");
     try {
       const count=await wire.request(item.name);
@@ -170,7 +199,7 @@ export function setupPool(entries) {
     } catch {
       result("requestResult","No relay confirmed your request. Try again or copy an invite from IPFS hosting.",true);
     } finally {
-      pending=model.disabled=false;
+      toggle.disabled=pending=model.disabled=false;
       request.disabled=!items.has(model.value) || !wire;
       if (!inPool() && !dashboard()) disconnect();
     }
@@ -187,24 +216,30 @@ export function setupPool(entries) {
     const bytes=pilot?sizeOf(target):Number(budget.value);
     if (!pilot && !budgets.includes(bytes)) return;
     controller=new AbortController();
-    let selected="";
+    let selected="",exhausted=false;
+    $("poolUpload").hidden=true;
     try {
       host=openVolunteer(pilot?[target]:catalog,bytes,controller.signal,event=>{
+        if (event.phase==="upload" || event.phase==="quota") {
+          if (event.phase==="quota") exhausted=true;
+          meter(event,$("poolUpload"));
+          return;
+        }
         if (event.phase==="matched") selected=event.label+" · ";
         if (event.phase==="stopping") $("poolStop").disabled=true;
         result("volunteerResult",selected+(event.title || "Stopping…"));
-      },pilot);
+      },pilot,limits.read());
       result("volunteerResult","Keep this page open until the host window is ready.");
       $("poolNotice").hidden=$("poolSession").hidden=$("poolQuickStop").disabled=$("poolStop").disabled=false;
-      join.hidden=budget.disabled=true;
+      $("poolLimits").disabled=join.hidden=budget.disabled=true;
       await host.finished;
-      result("volunteerResult","Stopped. Temporary hosting files cleared.");
+      result("volunteerResult",(exhausted?"Upload limit reached.":"Stopped.")+" Temporary hosting files cleared.");
     } catch (error) {
       result("volunteerResult",error.message || "Could not open the host window.",true);
     } finally {
       host=controller=null;
       $("poolNotice").hidden=$("poolSession").hidden=true;
-      join.hidden=budget.disabled=false;
+      $("poolLimits").disabled=join.hidden=budget.disabled=false;
     }
   };
 }

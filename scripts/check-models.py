@@ -5,7 +5,9 @@ repository metadata, resolver headers and final CDN size. It cannot verify
 the binary itself. Check a file's SHA-256 after downloading it.
 """
 import argparse
+import base64
 import concurrent.futures
+import hashlib
 import http.client
 import json
 import re
@@ -117,7 +119,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--online", action="store_true", help="check Hugging Face metadata and headers")
     args = parser.parse_args()
-    models = json.loads(CATALOG.read_text(encoding="utf-8"))
+    raw = CATALOG.read_bytes()
+    digest = base64.b64encode(hashlib.sha256(raw).digest()).decode("ascii")
+    client = CATALOG.with_name("catalog.js").read_text(encoding="utf-8")
+    require(f'integrity:"sha256-{digest}"' in client, "models.json and the catalog.js integrity pin differ")
+    models = json.loads(raw)
     require(isinstance(models, list) and models, "expected a nonempty array")
     ids, hashes = set(), set()
     for model in models:

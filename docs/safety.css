@@ -1,0 +1,51 @@
+/* Shared safety cues for the catalog, host window and verification dialog. */
+:root{--caution:#f3c67e;--warning-bg:#2c261d;--warning-line:#58452a}
+.light{--caution:#874b0e;--warning-bg:#fff7e9;--warning-line:#e5c89e}
+.privacyNote,.panel p.scriptRisk,#selectionRisk,#poolRisks,#hostWarning,#requestRisk{
+ padding:14px 17px;border:1px solid var(--warning-line);border-radius:12px;
+ background:var(--warning-bg);color:var(--caution);font-size:14px;line-height:1.55;overflow-wrap:anywhere
+}
+.privacyNote{margin:0 0 22px}
+.privacyNote strong{display:block;margin-bottom:2px;font-weight:680}
+.privacyNote a{display:inline;text-decoration:underline;text-underline-offset:3px}
+#relayPrivacy{display:flex;align-items:center;gap:24px;justify-content:space-between}
+#relayToggle{border:1px solid currentColor;border-radius:9px;flex:none;font-weight:600;font-size:14px;min-height:42px;padding:8px 15px}
+#relayToggle:hover{background:var(--surface)}
+#relayToggle:disabled{opacity:.6}
+#selectionRisk,#poolRisks,#hostWarning,#requestRisk,.panel p.scriptRisk{font-size:13px;padding:10px 12px;margin:12px 0}
+body small.scriptRisk,.panel .scriptRisk,.scriptRisk{display:block;color:var(--caution);white-space:normal;overflow-wrap:anywhere;font-size:13px;font-weight:580;line-height:1.45;margin-top:5px}
+.uploadLimits{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:10px 12px;
+ border:0;border-block:1px solid var(--line);padding:14px 0;margin:15px 0 0
+}
+.uploadLimits label,.poolCard .uploadLimits label{font-size:13px;font-weight:600;margin:0;min-width:0;display:block}
+.uploadLimits select,#poolActions .uploadLimits select{
+ display:block;width:100%;height:40px;margin-top:6px;padding:0 10px;border:1px solid var(--line);border-radius:8px;
+ font-size:14px;font-weight:500;color:var(--fg);background:var(--raised);appearance:auto
+}
+.uploadLimits p,.poolCard .uploadLimits p{grid-column:1/-1;color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+.uploadLimits .limitWarning,.poolCard .uploadLimits .limitWarning{color:var(--caution)}
+.uploadMeter,.poolCard .uploadMeter{background:var(--tint);border-radius:8px;color:var(--green);font-size:13px;line-height:1.5;padding:10px 12px;margin-top:12px;font-variant-numeric:tabular-nums}
+.alternativeSource{display:inline;color:var(--green);font-size:inherit;text-decoration:underline;text-underline-offset:3px}
+#verifyDialog .panel{display:flex;flex-direction:column;gap:14px}
+#verifyDialog h2{padding-right:26px}
+#verifyDialog h3,#verifyDialog p{margin:0}
+#verifyDialog .verifyName{font-weight:600;color:var(--fg);line-height:1.45}
+.verifyName span{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.expectedHash{border-radius:9px;padding:11px;background:var(--raised);font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+#verifyDialog progress{width:100%;accent-color:var(--green);height:12px}
+#verifyDialog .verified{color:var(--green);font-weight:600}
+#verifyDialog .verifyError{color:var(--caution);font-weight:600}
+.verifyActions{display:flex;gap:10px;flex-wrap:wrap}
+.verifyActions button,.verifyActions a{padding:0 16px;flex:1}
+.verifySecondary{font-size:14px;font-weight:600;color:var(--green);border:1px solid var(--ring);border-radius:9px;min-height:43px;white-space:nowrap}
+.verifySecondary:hover{background:var(--tint)}
+#externalSource{font-size:14px}
+@media(max-width:660px){
+ #relayPrivacy{align-items:stretch;flex-direction:column;gap:12px}
+ .privacyNote{font-size:13px;padding:12px 14px}
+ .uploadLimits{gap:10px}
+ .uploadLimits select,#poolActions .uploadLimits select{padding:0 6px}
+ .verifyActions{flex-direction:column}
+ .verifyActions .download{flex:none;width:100%}
+}

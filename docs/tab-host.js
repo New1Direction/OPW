@@ -1,6 +1,7 @@
 import { $, el, link } from "./ui.js";
+import { setupLimits } from "./limits-ui.js";
 import { amount } from "./archive.js";
-import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js?v=8";
+import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js?v=10";
 
 const windowInfo="You can close this catalog tab. Keep the host window open and your device awake.";
 const tabInfo="Keep this tab open to share. Closing it ends the session.";
@@ -15,10 +16,10 @@ export const isPilotBuild=item=>item?.name==="yolos-tiny" && item.conditional===
 
 // The small window owns the network frame, storage lock and cancellation.
 // The catalog is only a remote control. Losing the port must never stop it.
-function separateSession(child,items,bytes,signal,report,pool=false,pilot=false) {
+function separateSession(child,items,bytes,signal,report,limits,pool=false,pilot=false) {
   return new Promise((resolve,reject)=>{
     let port,finished=false;
-    const url=new URL(pool?"host-window.html?v=9":"host-window.html",location.href);
+    const url=new URL(pool?"host-window.html?v=10":"host-window.html",location.href);
     function finish(error) {
       if (finished) return;
       finished=true;
@@ -54,7 +55,7 @@ function separateSession(child,items,bytes,signal,report,pool=false,pilot=false)
           if (data.phase==="failed") return finish(data.message);
           report(data);
         };
-        child.postMessage({type:"repo.ing.host.start",items,bytes,pool,pilot,
+        child.postMessage({type:"repo.ing.host.start",items,bytes,pool,pilot,limits,
           light:document.documentElement.classList.contains("light")},url.origin,[port2]);
         clearTimeout(timer);
         window.removeEventListener("message",connect);
@@ -69,15 +70,16 @@ function separateSession(child,items,bytes,signal,report,pool=false,pilot=false)
   });
 }
 
-export function openVolunteer(items,bytes,signal,report,pilot=false) {
-  const child=window.open("host-window.html?v=9","_blank","popup,width=445,height=580,resizable=yes,scrollbars=yes");
+export function openVolunteer(items,bytes,signal,report,pilot,limits) {
+  const child=window.open("host-window.html?v=10","_blank","popup,width=445,height=580,resizable=yes,scrollbars=yes");
   if (!child) throw new Error("Host window blocked. Allow pop-ups for this site and try again.");
-  return {focus:()=>child.focus(),finished:separateSession(child,items,bytes,signal,report,true,pilot)};
+  return {focus:()=>child.focus(),finished:separateSession(child,items,bytes,signal,report,limits,true,pilot)};
 }
 
 export function browserHost(entries,exportList) {
   let running=null,selection=[],total=0;
   const result=$("sessionResult");
+  const limits=setupLimits("host");
   const supported=isSupported();
   const mode=()=>$("appHost").checked?"app":$("inlineHost").checked?"tab":"window";
   function message(text,bad=false) {
@@ -124,22 +126,25 @@ export function browserHost(entries,exportList) {
       if (!child) return message("Host window blocked. Allow pop-ups for this site or choose This tab.",true);
     }
     const control=new AbortController();
+    let exhausted=false;
+    $("uploadMeter").hidden=true;
     running={control,child};
     busy(true);
     describe({},bytes);
     $("sessionInfo").textContent=child?"Keep this tab open until the host window is ready.":tabInfo;
     const report=event=>{
+      if (event.phase==="quota") exhausted=true;
       if (event.phase==="stopping") return stopping();
       if (event.phase==="owned" && child) $("sessionInfo").textContent=windowInfo;
       describe(event,bytes);
     };
     try {
-      if (child) await separateSession(child,items,bytes,control.signal,report);
+      if (child) await separateSession(child,items,bytes,control.signal,report,limits.read());
       else {
         await cleanup;
-        if (!control.signal.aborted) await ownSession(items,bytes,control.signal,report);
+        if (!control.signal.aborted) await ownSession(items,bytes,control.signal,report,limits.read());
       }
-      message("Stopped. Temporary hosting files cleared.");
+      message((exhausted?"Upload limit reached.":"Stopped.")+" Temporary hosting files cleared.");
     } catch (error) {
       message(error.message || "Hosting stopped. Check available browser storage and retry.",true);
     } finally {
@@ -154,6 +159,8 @@ export function browserHost(entries,exportList) {
       .map(item=>({...item,selected:selected.has(item)}));
     total=bytes;
     const app=mode()==="app";
+    $("hostLimits").hidden=app;
+    limits.update(bytes);
     $("modeInfo").textContent=app?
       "Already run an IPFS node? Import this list and pin the files to keep sharing after you quit your browser.":
       mode()==="window"?"Close this tab once the host window is ready. Leave the host window open.":"Share here until you close this tab.";
@@ -162,7 +169,7 @@ export function browserHost(entries,exportList) {
     $("appGuide").hidden=!app;
     $("shareWarning").textContent=app?
       "The list contains IDs only. Pinning downloads the files and uses upload bandwidth. Your IP address and IDs may be public.":
-      "Hosting downloads files and uses storage and upload bandwidth. Your IP address and content IDs may be public.";
+      "Peers can see your IP address and the content IDs you host. Sharing uses disk space and upload bandwidth.";
     $("selectionTitle").textContent=(selected.size===1?[...selected][0].title:selected.size+" builds")+
       " · Files and licenses";
     $("selectionDetails").hidden=!selected.size;

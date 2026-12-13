@@ -1,5 +1,6 @@
 import { IDBBlockstore } from "blockstore-idb";
 import { checkBlocks, serveBlocks } from "./channel.js";
+export { createUploadLimit } from "./upload-limit.js";
 
 // A dedicated data-only connection. No media permissions, paid TURN servers,
 // public gateways, cached verifier blocks or network-backed blockstores.
@@ -53,7 +54,8 @@ async function withPeer(signal,run) {
 
 // The host accepts one check at a time. Only the selected public folder
 // can be served, even if the peer asks for anything else.
-export function offerChecks({wire,items,db,signal,report}) {
+export function offerChecks({wire,items,db,signal,report,limiter}) {
+  if (typeof limiter?.take!=="function") throw new Error("An upload limit is required.");
   const {name}=items.find(e=>e.selected);
   let busy=false,next=0,done;
   const stop=()=>wire.onSignal(null);
@@ -79,7 +81,7 @@ export function offerChecks({wire,items,db,signal,report}) {
           await store.open();
           signal.throwIfAborted();
           report("Sending this folder directly to a verifier.");
-          await serveBlocks({channel,items,store,signal,
+          await serveBlocks({channel,items,store,signal,limiter,
             finish:result=>wire.finish(name,peer,data.nonce,result)});
         } finally { await store.close(); }
       });

@@ -1,8 +1,9 @@
-import { connectPool } from "./pool-wire.min.js?v=9";
+import { scriptRisk } from "./script-risk.js";
+import { connectPool } from "./pool-wire.min.js?v=10";
 import { assignment, budgets, eligible, sizeOf } from "./pool-plan.js";
-import { isPilotBuild, pilotUntil } from "./tab-host.js?v=9";
-import { ownSession, db } from "./host-runtime.js?v=8";
-import { offerChecks } from "./direct.min.js?v=9";
+import { isPilotBuild, pilotUntil } from "./tab-host.js?v=10";
+import { ownSession, db } from "./host-runtime.js?v=10";
+import { offerChecks } from "./direct.min.js?v=10";
 
 function showReceipt(receipt) {
   const note=document.getElementById("receiptInfo");
@@ -21,7 +22,7 @@ function showReceipt(receipt) {
 
 // This window owns the relay subscription and the IPFS node. Losing the
 // original catalog tab does not cancel a pending or active assignment.
-export async function volunteer(entries,budget,signal,report,pilot=false) {
+export async function volunteer(entries,budget,signal,report,pilot,limits) {
   const items=eligible(entries);
   const valid=pilot===true?items.length===1 && isPilotBuild(items[0]) && budget===sizeOf(items[0]):
     pilot===false && budgets.includes(budget);
@@ -49,7 +50,7 @@ export async function volunteer(entries,budget,signal,report,pilot=false) {
         name=job.name;
         selection=job.items;
         publish("copying");
-        resolve(job);
+        resolve({...job,risk:[...new Set(job.items.map(scriptRisk).filter(Boolean))].join(" · ")});
       }
       wire=connectPool(items.map(e=>e.name),snapshot=>{
         if (signal.aborted || ending) return;
@@ -78,14 +79,14 @@ export async function volunteer(entries,budget,signal,report,pilot=false) {
     });
   }
   try {
-    await ownSession([],budget,signal,event=>{
+    await ownSession([],budget,signal,(event,limiter)=>{
       if (event.phase==="connecting" && !signal.aborted) {
         const show=message=>{
           const note=document.getElementById("checkInfo");
           note.hidden=false;
           note.textContent=message;
         };
-        drain=offerChecks({wire,items:selection,db,report:show,
+        drain=offerChecks({wire,items:selection,db,limiter,report:show,
           signal:AbortSignal.any([signal,checks.signal])});
         show(optedIn?"Ready for a remote check. Keep this window open. A signed receipt will appear here if the check succeeds.":
           "Ready for direct checks by another browser.");
@@ -97,7 +98,7 @@ export async function volunteer(entries,budget,signal,report,pilot=false) {
           "sharing":"verified");
       }
       report(event);
-    },waitForJob,async()=>{
+    },limits,waitForJob,async()=>{
       checks.abort();
       await drain?.();
     });

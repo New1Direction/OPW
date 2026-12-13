@@ -1,8 +1,10 @@
-import { setupPool } from "./pool.js?v=9";
+import { downloadButton } from "./verified-download.js";
+import { setupPool } from "./pool.js?v=10";
 import { setupSeeding } from "./seeding.js";
 import { $, icon, el, link, show, copyLine, fileURL } from "./ui.js";
 import { amount, mark, format, indexEntry, buildArchive } from "./archive.js";
-import { buildPlanner } from "./hosting.js?v=9";
+import { buildPlanner } from "./hosting.js?v=10";
+import { flagFolders, scriptFile, scriptRisk } from "./script-risk.js";
 
 const registry="https://github.com/6529-Collections/6529-ai/blob/9f785a1f8e05595afb31355590e784da61d1c5ec/pins/registry/manifests/";
 const pinned="https://6529.io/ai/models/pinned";
@@ -45,6 +47,7 @@ export async function prepareIPFS() {
     e.url=e.conditional?pinned:registry+e.name+".json";
     indexEntry(e);
   }
+  flagFolders(rows);
   planner=buildPlanner(rows,openFiles,authorize);
   renderArchive=buildArchive(rows,openFiles,host);
   for (const item of rows) {
@@ -57,6 +60,11 @@ export async function prepareIPFS() {
   $("planner").hidden=$("archiveData").hidden=false;
   setupSeeding(rows,planner);
   setupPool(rows);
+}
+
+function precautions(item) {
+  const risk=scriptRisk(item);
+  return risk?[el("p","scriptRisk",risk+". Review any code before use. A matching checksum only confirms the file matches the catalog.")]:[];
 }
 
 function heading(item,title) {
@@ -117,6 +125,7 @@ function authorize(item,done) {
     done();
   };
   show(heading(item,"License review"),
+    ...precautions(item),
     el("p","note",el("strong","",item.license)," · ",item.summary),
     el("p","note","Search for this exact name on ",link(pinned,"6529’s pinning page"),
       ". Open the row and review the terms. If 6529 offers access and you qualify, accept there and copy both IDs."),
@@ -140,15 +149,26 @@ function openFiles(item,initial,hf) {
   function select() {
     const f=files[pick.selectedIndex],name=encodeURIComponent(f.path);
     const path=f.cid || item.folder+"/"+name;
-    const gateway=link("https://ipfs.filebase.io/ipfs/"+path+"?download=true&filename="+name,"");
+    const warningText=scriptRisk(item);
+    const gateway=downloadButton("https://ipfs.filebase.io/ipfs/"+path+"?download=true&filename="+name,f,warningText);
     gateway.className="gateway download";
     gateway.replaceChildren(icon("download"),"Download via IPFS",el("span","filesize",amount(f.bytes)));
-    const alt=el("p","note","Gateways see your IP and request. Large downloads can stall or hit limits.");
-    if (f.bytes<50e9) alt.append(" ",link("https://ipfs.6529.io/ipfs/"+item.folder+"/"+name+"?download=true","Try 6529 instead"));
-    if (hf && f===initial) alt.append(" · ",link(hf,"Hugging Face"));
+    const alt=el("p","note","The gateway sees your IP address and requested file. SHA-256 is checked before saving.");
+    function alternative(url,text) {
+      const button=downloadButton(url,f,warningText);
+      button.className="alternativeSource";
+      button.textContent=text;
+      return button;
+    }
+    if (f.bytes<50e9) alt.append(" ",alternative("https://ipfs.6529.io/ipfs/"+item.folder+"/"+name+"?download=true","Try 6529 instead"));
+    if (hf && f===initial) alt.append(" · ",alternative(hf,"Hugging Face"));
     const filePath=f.cid || item.folder+"/"+f.path;
-    view.replaceChildren(el("p","fileLabel",f.role+" · "+f.path),gateway,alt,
-      el("h3","","SHA-256 · compare after download"),copyLine("SHA-256",f.sha256),
+    const kind=scriptFile(f.path);
+    const warning=kind?el("p","scriptRisk",kind==="script"?
+      "This file is a script. Review its contents before running it.":
+      "This file is a code patch. Review its changes before applying it."):null;
+    view.replaceChildren(el("p","fileLabel",f.role+" · "+f.path),...(warning?[warning]:[]),gateway,alt,
+      el("h3","","SHA-256 · expected checksum"),copyLine("SHA-256",f.sha256),
       el("h3","",f.cid?"IPFS file CID":"IPFS file path"),copyLine("IPFS path",filePath),
       el("h3","","Get this file with ",link(setup,"Kubo")),
       copyLine("IPFS command",'ipfs get -o "'+f.path+'" "/ipfs/'+filePath+'"'));
@@ -172,7 +192,6 @@ function openFiles(item,initial,hf) {
   if (item.repo) info.append(" · ",link("https://huggingface.co/"+item.repo,"Source"));
   const detail=el("p","note",files.length+(files.length===1?" file":" files")+" · "+amount(item.size)+" · "+
     item.engines.join(", ")+(weights>1?". Get all "+weights+" weight files for this build.":""));
-  if (item.code) detail.append(" This model requires custom code. Review it before running.");
-  show(heading(item,"Download via IPFS"),detail,el("div","filePicker",pick,help),view,all,info);
+  show(heading(item,"Download via IPFS"),detail,...precautions(item),el("div","filePicker",pick,help),view,all,info);
   $("modal").querySelector(".close").focus({preventScroll:true});
 }

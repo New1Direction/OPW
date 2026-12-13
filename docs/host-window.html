@@ -10,7 +10,8 @@
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="stylesheet" href="catalog.css?v=2">
 <link rel="stylesheet" href="ipfs.css?v=9">
-<script type="module" src="host-window.js?v=9"></script>
+<link rel="stylesheet" href="safety.css?v=10">
+<script type="module" src="host-window.js?v=10"></script>
 </head>
 <body class="hostWindow">
 <main>
@@ -23,6 +24,8 @@
   <div class="sessionState"><span></span><h3 id="sessionTitle" role="status"></h3></div>
   <p id="sessionDetail"></p>
   <progress id="downloadBar" aria-label="Download progress" hidden></progress>
+  <p id="hostWarning" class="scriptRisk" hidden></p>
+  <p class="uploadMeter" id="uploadMeter" hidden></p>
   <p id="checkInfo" role="status" hidden></p>
   <p id="receiptInfo" role="status" hidden></p>
   <p id="sessionInfo">Keep this window open while hosting.</p>

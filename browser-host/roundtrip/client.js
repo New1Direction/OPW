@@ -53,7 +53,7 @@ export async function join(item,run) {
       await wire.report("copying",name);
       const {prepare}=await import("/prepare.js");
       prepared=await prepare(job.items[0],address,stage=>console.log("stage "+stage));
-      drain=offerChecks({wire,items:job.items,db:prepared.db,signal:stop.signal,report(){}});
+      drain=offerChecks({wire,items:job.items,db:prepared.db,limiter:prepared.limiter,signal:stop.signal,report(){}});
       requireTest(await wire.report("verified",name,true,true)===3,"Host not acknowledged.");
       return prepared.peer;
     },

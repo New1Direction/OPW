@@ -1,5 +1,6 @@
+import { downloadButton } from "./verified-download.js";
 import { $, icon, icons, el, link, button, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
-import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=9";
+import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=10";
 
 icons(document);
 const storage = {
@@ -56,10 +57,9 @@ function downloads(model,file,options,change) {
     select.onchange=()=>change(options.find(f=>f.name===select.value));
     selector=el("label","select precision",select,el("span","",file.quant),icon("down"));
   }
-  const download=el("a","download",icon("download"),"Download",el("span","filesize",fileSize(file.bytes)));
-  download.href=fileURL(model,file);
-  download.referrerPolicy="no-referrer";
-  download.title=file.name+" from "+model.repo+" on Hugging Face";
+  const download=downloadButton(fileURL(model,file),file);
+  download.append(icon("download"),"Download",el("span","filesize",fileSize(file.bytes)));
+  download.title="Download and verify "+file.name+" from "+model.repo+" on Hugging Face";
   download.setAttribute("aria-label","Download "+model.name+" "+file.quant+" · "+fileSize(file.bytes));
   return el("div","actions",selector,download);
 }
@@ -142,6 +142,7 @@ function route() {
   const section=location.hash.split("/")[0];
   const dashboard=section==="#preservation",invited=location.hash==="#pool/yolos-tiny";
   const pool=section==="#pool",seeding=section==="#seed",hosting=section==="#host" || seeding || pool || dashboard,archive=location.hash==="#ipfs";
+  $("relayPrivacy").hidden=!pool && !dashboard;
   $("poolPanel").hidden=!pool;
   $("preservationPanel").hidden=!dashboard;
   $("seedPanel").hidden=!seeding;
@@ -229,7 +230,7 @@ function openDetails(m) {
     el("h3","","File on Hugging Face"),copyLine("filename",f.name),
     el("h3","","Direct download link"),copyLine("link",fileURL(m,f)),
     el("h3","","SHA-256"),copyLine("SHA-256",f.sha256),
-    el("h3","","Download with curl"),copyLine("download command",'curl -fL -C - -o "'+f.name+'" "'+fileURL(m,f)+'"'),
+    el("h3","","Download with curl"),el("p","note","External tools skip the browser check. Verify the SHA-256 before use."),copyLine("download command",'curl -fL -C - -o "'+f.name+'" "'+fileURL(m,f)+'"'),
     el("p","note","Check that your runtime supports this model, then compare the downloaded file’s SHA-256 checksum with the value above."));
 }
 $("guide").onclick=()=>{
@@ -241,10 +242,17 @@ $("modal").onclick=e=>{if(e.target===$("modal")) $("modal").close();};
 
 async function load() {
   try {
-    const r=await fetch("./models.json",{credentials:"omit",redirect:"error"});
+    const r=await fetch("./models.json",{credentials:"omit",redirect:"error",
+      integrity:"sha256-2cmx+AQwHVZ8PXIBqGbXqUPdyhUalG/yHxhoZulp2RA="});
     if (!r.ok) throw new Error("Catalog unavailable");
     const items=await r.json();
     if (!Array.isArray(items) || !items.length) throw new Error("Empty catalog");
+    for (const m of items) {
+      if (!/^[\w-]+\/[\w-][\w.-]*$/.test(m.repo) || !/^[0-9a-f]{40}$/.test(m.revision) ||
+          !m.files?.length || !m.files.every(f=>/^[\w-][\w.-]*\.gguf$/.test(f.name) &&
+            /^[0-9a-f]{64}$/.test(f.sha256) && Number.isSafeInteger(f.bytes) && f.bytes>0))
+        throw new Error("Invalid file listing.");
+    }
     models=items;
     for (const id of saved) if (!models.some(m=>m.id===id)) saved.delete(id);
   } catch {

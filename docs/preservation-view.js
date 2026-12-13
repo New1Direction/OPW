@@ -1,3 +1,4 @@
+import { scriptRisk } from "./script-risk.js";
 import { $, el, icon, link } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
 import { sizeOf } from "./pool-plan.js";
@@ -91,6 +92,7 @@ function buildRow(row,inspect) {
   link.href="#preservation/"+item.name;
   const name=el("div","titles",el("h3","",link),
     el("small","",[item.publisher,format(item),amount(sizeOf(item))].join(" · ")));
+  if (scriptRisk(item)) name.append(el("small","scriptRisk",scriptRisk(item)));
   const label=el("span","preservationLevel",levels[level] || "Unavailable");
   label.dataset.level=level;
   const health=el("div","preservationHealth",label);

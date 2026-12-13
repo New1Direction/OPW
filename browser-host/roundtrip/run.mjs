@@ -22,7 +22,7 @@ const data=await read("../../docs/ipfs.json");
 if (createHash("sha256").update(data).digest("base64")!==catalogSHA) throw new Error("Unexpected catalog.");
 const item=selectBuild(JSON.parse(data));
 const assets=new Map();
-for (const name of ["pool-wire.min.js","direct.min.js","pool-plan.js","preservation-view.js","archive.js","ui.js"])
+for (const name of ["pool-wire.min.js","direct.min.js","pool-plan.js","preservation-view.js","archive.js","script-risk.js","ui.js"])
   assets.set("/"+name,await read("../../docs/"+name));
 assets.set("/client.js",await read("./client.js"));
 assets.set("/limits.js",await read("../pilot/limits.js"));

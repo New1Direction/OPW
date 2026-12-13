@@ -24,7 +24,7 @@ const test=base.extend({
 
 async function checkDownload(page,file){
   const modal=page.locator("#modal");
-  await expect(modal.locator("a.gateway")).toHaveAttribute("href",
+  await expect(modal.locator("button.gateway")).toHaveAttribute("data-source",
     "https://ipfs.filebase.io/ipfs/"+file.cid+"?download=true&filename="+encodeURIComponent(file.path));
   await expect(modal).toContainText(file.sha256);
   await expect(modal).toContainText("ipfs get");
@@ -43,7 +43,7 @@ async function checkHostLink(page,entry){
 test("Hugging Face remains the default, with mirrors only for exact GGUF matches",async({page})=>{
   await page.goto("/");
   await expect(page.locator("#ipfsFilter")).toBeVisible();
-  await expect(page.locator(".card a.download[href^='https://huggingface.co/']")).toHaveCount(18);
+  await expect(page.locator(".card button.download[data-source^='https://huggingface.co/']")).toHaveCount(18);
   const mirrors=available.flatMap(entry=>entry.files.map(file=>({entry,file})));
   let count=0;
   for(const model of models){
@@ -87,6 +87,23 @@ test("archive search opens all files, including individual weight shards",async(
   await checkHostLink(page,entry);
 });
 
+test("script warnings follow the folder through file selection and alternate gateway verification",async({page})=>{
+  const entry=available.find(item=>item.files.some(f=>f.path.endsWith(".py")));
+  const script=entry.files.find(f=>f.path.endsWith(".py"));
+  await page.goto("/#ipfs");
+  await page.locator("#archiveQuery").fill(entry.name);
+  const row=page.locator('.entry[data-name="'+entry.name+'"]');
+  await expect(row.locator(".scriptRisk")).toContainText("Folder contains scripts");
+  await row.locator(".getFiles").click();
+  await page.locator("#filePick").selectOption(script.path);
+  await expect(page.locator(".chosenFile .scriptRisk")).toContainText("This file is a script");
+  await page.locator(".alternativeSource").first().click();
+  await expect(page.locator("#verifyDialog .scriptRisk")).toContainText("Folder contains scripts");
+  await expect(page.locator("#verifyDialog .expectedHash")).toHaveText(script.sha256);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#modal")).toBeVisible();
+});
+
 test("all registry entries are reachable, unique and filterable",async({page})=>{
   await page.setViewportSize({width:375,height:812});
   await page.goto("/#ipfs");
@@ -115,14 +132,14 @@ test("conditional entries require license review and reject unrelated CIDs",asyn
   await page.locator('.entry[data-name="lfm3-1.7b"] .getFiles').click();
   const modal=page.locator("#modal");
   await expect(modal.locator('a[href^="https://6529.io/ai/models/pinned"]').first()).toBeVisible();
-  await expect(modal.locator("a.gateway")).toHaveCount(0);
+  await expect(modal.locator("button.gateway")).toHaveCount(0);
   // A public entry's valid-looking pair must not unlock another entry.
   await modal.locator("#folderInput").fill(available[0].folder);
   await modal.locator("#manifestInput").fill(available[0].manifest);
   await modal.locator("#checkPair").click();
   await expect(modal.locator("[role=status]")).toContainText("do not match");
   await expect(modal).toBeVisible();
-  await expect(modal.locator("a.gateway")).toHaveCount(0);
+  await expect(modal.locator("button.gateway")).toHaveCount(0);
   await expect(modal).not.toContainText("ipfs pin add");
   await expect(modal.locator("a[href='#host']")).toHaveCount(0);
 });
@@ -152,7 +169,7 @@ test("synthetic conditional pair is checked locally and only for this load",asyn
   await expect(page.locator("#modal [role=status]")).toContainText("Confirm");
   await page.locator("#modal .confirm input").check();
   await page.locator("#checkPair").click();
-  await expect(page.locator("#modal .gateway")).toHaveAttribute("href",new RegExp("/ipfs/"+folder+"/"));
+  await expect(page.locator("#modal .gateway")).toHaveAttribute("data-source",new RegExp("/ipfs/"+folder+"/"));
   await checkHostLink(page,{...entry,folder,manifest});
   await page.goto("/?reload=1#ipfs");
   await open();
@@ -209,7 +226,7 @@ for(const fault of ["unavailable","mismatched","unsafe"]){
       return route.fulfill({json:rows});
     });
     await page.goto("/");
-    await expect(page.locator(".card a.download[href^='https://huggingface.co/']")).toHaveCount(models.length);
+    await expect(page.locator(".card button.download[data-source^='https://huggingface.co/']")).toHaveCount(models.length);
     await expect(page.locator(".card .ipfs:visible")).toHaveCount(0);
     await page.locator("#helpHost").click();
     await expect(page.locator("#hostError")).toBeVisible();

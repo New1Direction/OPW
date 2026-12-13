@@ -23,7 +23,8 @@ function fixture(t,{missing,early,announced=0}={}) {
     await new Promise(resolve=>setImmediate(resolve));
     events.push("deleted");
   });
-  function createPeer(store,options) {
+  function createPeer(store,options,limiter) {
+    assert.equal(typeof limiter.take,"function");
     assert.deepEqual(options.addresses.listen,[]);
     assert.deepEqual(options.peerDiscovery,[]);
     assert.ok(options.connectionGater.denyDialMultiaddr("/ip4/203.0.113.1/tcp/1234"));

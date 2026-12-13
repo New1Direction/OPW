@@ -1,4 +1,5 @@
 import { $, icon, el, logo } from "./ui.js";
+import { scriptRisk } from "./script-risk.js";
 
 const colors=["violet","jade","azure","amber"];
 const logoNames=new Set(["Google","OpenAI","Qwen","Mistral AI","NVIDIA","DeepSeek","Hugging Face","IBM","Microsoft","Liquid AI","AI2"]);
@@ -53,7 +54,10 @@ export function buildArchive(entries,open,host) {
     const title=el("button","entryTitle",e.title);
     title.onclick=get.onclick;
     const by=[e.publisher,e.task,e.engines[0]].filter(Boolean).join(" · ");
-    const identity=el("div","identity",mark(e),el("div","titles",title,el("small","",by)));
+    const titles=el("div","titles",title,el("small","",by));
+    const risk=scriptRisk(e);
+    if (risk) titles.append(el("small","scriptRisk",risk));
+    const identity=el("div","identity",mark(e),titles);
     const spec=el("div","entrySpec",el("span","",format(e)),el("small","",e.conditional?"License review":e.license));
     const size=el("div","entrySize",amount(e.size),el("small","",e.files.length+(e.files.length===1?" file":" files")));
     const pin=el("button","pinOne",icon("drive"));

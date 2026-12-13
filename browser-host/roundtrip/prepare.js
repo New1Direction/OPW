@@ -6,6 +6,7 @@ import { webSockets } from "@libp2p/websockets";
 import { multiaddr } from "@multiformats/multiaddr";
 import { CID } from "multiformats/cid";
 import { selectBuild } from "../pilot/limits.js";
+import { createUploadLimit } from "../upload-limit.js";
 
 // Lock the ordered file list as well as the two roots before making any
 // request. Only the host runner gets this module and access to these sources.
@@ -32,12 +33,15 @@ export async function prepare(item,address,onStage,load=loadSession) {
   const db="opw-roundtrip-"+crypto.randomUUID();
   const stop=new AbortController();
   const signal=AbortSignal.any([stop.signal,AbortSignal.timeout(240000)]);
+  const limiter=createUploadLimit({rate:2e6,total:1e9},event=>{
+    if (event.phase==="quota") stop.abort();
+  },signal);
   let node,cleanup,phase;
   const create=store=>node=createPeer(store,{
     addresses:{listen:[]},peerDiscovery:[],transports:[webSockets()],
     services:{identify:identify()},
     connectionGater:{denyDialMultiaddr:ma=>!ma.toString().startsWith("/ip4/127.0.0.1/tcp/")}
-  });
+  },limiter);
   const ready=Promise.withResolvers();
   const session=runSession([build],db,signal,event=>{
     if (phase!==event.phase) onStage(phase=event.phase);
@@ -58,7 +62,7 @@ export async function prepare(item,address,onStage,load=loadSession) {
     for (const root of [build.folder,build.manifest,...build.files.map(f=>f.cid)])
       if (!await node.pins.isPinned(CID.parse(root),{signal,offline:true})) throw new Error("Missing pin.");
     await node.libp2p.dial(multiaddr(address),{signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
-    return {db,peer:node.libp2p.peerId.toCID().toString(),close};
+    return {db,peer:node.libp2p.peerId.toCID().toString(),close,limiter};
   } catch (error) {
     await close();
     throw error;

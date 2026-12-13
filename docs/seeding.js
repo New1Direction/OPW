@@ -1,5 +1,6 @@
 import { $, el, icon, link, copyLine, show } from "./ui.js";
 import { amount, mark, format } from "./archive.js";
+import { scriptRisk } from "./script-risk.js";
 
 const provider="https://pirateface.co/";
 const tracker="udp://tracker.pirateface.co:6969/announce";
@@ -66,6 +67,8 @@ function card(record) {
   const name=el("h3","",item.title);
   const info=el("div","seedIdentity",mark(item),el("div","",name,
     el("small","",item.publisher+" · "+format(item)+" · "+item.license)));
+  const risk=scriptRisk(item);
+  if (risk) info.lastElementChild.append(el("small","scriptRisk",risk+". Review code before use."));
   const count=el("span","seedCount",seeds+(seeds===1?" seeder":" seeders"));
   const size=el("div","seedSize",el("strong","",amount(item.size)),count);
   const open=el("a","download magnet",icon("external"),"Open magnet");

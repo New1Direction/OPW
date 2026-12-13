@@ -115,6 +115,7 @@ const test=base.extend({
       });
       const page=await context.newPage();
       await page.goto(path);
+      if (path!=="/") await page.locator("#relayToggle").click();
       return page;
     }
     try { await use({visit,relay,downloads}); }
@@ -125,6 +126,7 @@ const test=base.extend({
 
 async function volunteer(page) {
   await page.locator("#poolBudget").selectOption("100000000");
+  await page.locator("#poolLimits select").first().selectOption("10000000");
   const [host]=await Promise.all([page.waitForEvent("popup"),page.locator("#volunteerStorage").click()]);
   await expect(host.locator("#sessionTitle")).toHaveText("Waiting for requests");
   await expect(host.locator("#sessionDetail")).toContainText("Watching the queue");
@@ -205,7 +207,31 @@ test("catalog browsing and untrusted invitation names cannot publish or voluntee
     await expect(page.locator("#requestModel")).toBeDisabled();
     await expect(page.locator("iframe")).toHaveCount(0);
   }
+  expect(pool.relay.connections).toEqual([]);
   expect(page.context().pages()).toHaveLength(1);
+  expect(pool.relay.published).toEqual([]);
+  expect(pool.downloads).toEqual([]);
+});
+
+test("both relay views wait for consent, forget it on exit and never post on connect",async({pool})=>{
+  const page=await pool.visit("/");
+  await page.goto("/#preservation");
+  await expect(page.locator("#preservationStatus")).toHaveText("Disconnected");
+  await page.goto("/#pool");
+  await expect(page.locator("#poolStatus")).toHaveText("Disconnected");
+  await expect(page.locator("#relayPrivacy")).toContainText("IP address");
+  await page.locator("#poolModel").selectOption(fixture.name);
+  await expect(page.locator("#requestModel")).toBeDisabled();
+  expect(pool.relay.connections).toEqual([]);
+  await page.locator("#relayToggle").click();
+  await expect(page.locator("#poolStatus")).toHaveText("3 relays connected");
+  await expect(page.locator("#requestModel")).toBeEnabled();
+  await expect(page.locator("#poolModel")).toHaveValue(fixture.name);
+  await page.goto("/#host");
+  await expect(page.locator("#relayPrivacy")).toBeHidden();
+  await page.goto("/#preservation");
+  await expect(page.locator("#preservationStatus")).toHaveText("Disconnected");
+  expect(pool.relay.connections).toHaveLength(3);
   expect(pool.relay.published).toEqual([]);
   expect(pool.downloads).toEqual([]);
 });
@@ -296,6 +322,27 @@ test("dashboard searches the public catalog and never starts a transfer or publi
   await expect(page.locator("iframe")).toHaveCount(0);
   expect(pool.relay.published).toEqual([]);
   expect(pool.downloads).toEqual([]);
+});
+
+test("hitting the volunteer upload cap stops a direct check, wipes storage and signs no receipt",async({pool})=>{
+  const provider=await pool.visit("/#pool",true,true);
+  const controls=provider.locator("#poolLimits select");
+  await expect(controls.first()).toHaveValue("2000000");
+  await expect(controls.last()).toHaveValue("1000000000");
+  await controls.last().selectOption("10000000");
+  const host=await volunteer(provider);
+  await expect(host.locator("#uploadMeter")).toContainText("10 MB");
+  const reader=await pool.visit("/#pool",true,true);
+  await request(reader,fixture.name);
+  await expect(host.locator("#checkInfo")).toContainText("Ready for direct checks");
+  await reader.goto("/#preservation/fixture");
+  await reader.locator(".checkPeer").click();
+  await reader.locator("#startCheck").click();
+  await expect(host.locator("#sessionResult")).toContainText("Upload limit reached. Temporary hosting files cleared.",{timeout:18000});
+  expect(await host.evaluate(async()=>(await indexedDB.databases())
+    .some(d=>d.name==="repo.ing.ipfs.session.v1"))).toBe(false);
+  expect(pool.relay.published.some(e=>e.content.startsWith('["checked"'))).toBe(false);
+  expect(pool.downloads.slice().sort()).toEqual(["README.txt","fixture.bin","fixture.json"]);
 });
 
 test("the volunteering browser cannot check itself and a stopped reader leaves no receipt",async({pool})=>{

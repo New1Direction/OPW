@@ -1,4 +1,5 @@
 import { $ } from "./ui.js";
+import { validLimits, meter } from "./limits-ui.js";
 import { amount } from "./archive.js";
 
 export const db="repo.ing.ipfs.session.v1";
@@ -28,6 +29,10 @@ async function capacity(bytes) {
 export function describe(event,bytes) {
   let title,detail;
   const {phase}=event;
+  if (phase==="upload" || phase==="quota") {
+    meter(event);
+    return $("sessionTitle").textContent;
+  }
   $("downloadBar").hidden=phase!=="download";
   if (phase==="waiting") {
     title=event.ready?"Waiting for requests":"Connecting to pool";
@@ -62,7 +67,7 @@ export function describe(event,bytes) {
 
 // This document grants no external fetch or WebSocket access. Only create
 // the isolated network frame after a click. Its lifetime bounds all peer work.
-function session(items,signal,report) {
+function session(items,signal,report,limits,limiter) {
   return new Promise((resolve,reject)=>{
     const frame=document.createElement("iframe");
     frame.hidden=true;
@@ -89,13 +94,18 @@ function session(items,signal,report) {
     port1.onmessage=({data})=>{
       if (data.phase==="closed") return finish();
       if (signal.aborted) return;
+      if (data.phase==="take") {
+        const respond=type=>{if (!done && !signal.aborted) port1.postMessage({type,id:data.id});};
+        limiter.take(data.bytes).then(()=>respond("grant"),()=>respond("reject"));
+        return;
+      }
       if (data.phase==="failed") return finish(data.message);
       if (data.phase==="ready") clearTimeout(timeout);
       report(data);
     };
     frame.onload=()=>{
       if (signal.aborted || done) return finish();
-      frame.contentWindow.postMessage({type:"opw-host",items},location.origin,[port2]);
+      frame.contentWindow.postMessage({type:"opw-host",items,limits},location.origin,[port2]);
     };
     frame.src="host-session.html";
     document.body.append(frame);
@@ -113,13 +123,23 @@ export function cleanIdle() {
 
 // Reserve storage exclusively even while waiting. In pool mode the callback
 // returns one catalog-approved job or null if the user stopped volunteering.
-export async function ownSession(items,bytes,signal,report,assign,stopChecks) {
+export async function ownSession(items,bytes,signal,report,limits,assign,stopChecks) {
+  if (!validLimits(limits)) throw new Error("Choose an upload speed and session cap before starting.");
+  const {createUploadLimit}=await import("./direct.min.js?v=10");
+  const quota=new AbortController();
+  const active=AbortSignal.any([signal,quota.signal]);
+  const limiter=createUploadLimit(limits,event=>{
+    if (event.phase==="quota") quota.abort();
+    report(event);
+  },active);
+  const update=event=>report(event,limiter);
   await navigator.locks.request(lock,{ifAvailable:true},async lease=>{
     if (!lease) throw new Error("Another tab or window is hosting. Stop that session before starting a new one.");
     await clearDatabase();
     await capacity(bytes);
     if (signal.aborted) return;
     report({phase:"owned"});
+    report({phase:"upload",sent:0,...limits});
     try {
       if (assign) {
         const job=await assign();
@@ -128,11 +148,14 @@ export async function ownSession(items,bytes,signal,report,assign,stopChecks) {
           throw new Error("The selected folder exceeds your storage limit.");
         await capacity(job.bytes);
         items=job.items;
-        report({phase:"matched",label:job.label,bytes:job.bytes});
+        report({phase:"matched",label:job.label,bytes:job.bytes,risk:job.risk});
       }
-      if (!signal.aborted) await session(items,signal,report);
+      if (!signal.aborted) await session(items,active,update,limits,limiter);
     }
-    finally { await stopChecks?.(); await clearDatabase(); }
+    finally {
+      quota.abort();
+      try { await stopChecks?.(); } finally { await clearDatabase(); }
+    }
   });
 }
 

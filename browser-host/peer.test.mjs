@@ -29,7 +29,7 @@ const fixture = `
   import { sha256 } from "multiformats/hashes/sha2";
   import * as raw from "multiformats/codecs/raw";
 
-  export function runSession(items, db, signal, report) {
+  export function runSession(items, db, signal, report, createArg, fetchArg, limiter) {
     const payload = new Uint8Array(1048576 + 31).fill(165);
     const readme = new TextEncoder().encode("hello world\\n");
     const [item] = items;
@@ -41,7 +41,7 @@ const fixture = `
       throw new Error("Unexpected request");
     };
     let node;
-    const create = store => node = createPeer(store, {
+    const create = (store, options, limit) => node = createPeer(store, {
       addresses: { listen: [] },
       peerDiscovery: [],
       transports: [webSockets()],
@@ -49,7 +49,7 @@ const fixture = `
       connectionGater: {
         denyDialMultiaddr: ma => !ma.toString().startsWith("/ip4/127.0.0.1/tcp/")
       }
-    });
+    }, limit);
     const phases = new Set();
     let network;
     const observe = event => {
@@ -68,7 +68,14 @@ const fixture = `
       await node.libp2p.dial(multiaddr(address), { signal: AbortSignal.timeout(5000) });
       return { ids, peer: node.libp2p.peerId.toCID().toString(), phases: [...phases], network };
     };
-    return run(items, db, signal, observe, create, fetcher).finally(() => {
+    // Observe actual authorized writes. No local substitute for the parent
+    // limiter, even after the original catalog tab disappears.
+    window.grantedBytes = 0;
+    const measured = { async take(n, request) {
+      await limiter.take(n, request);
+      window.grantedBytes += n;
+    }};
+    return run(items, db, signal, observe, create, fetcher, measured).finally(() => {
       parent.finalNodeStatus = node?.status;
     });
   }
@@ -129,7 +136,7 @@ async function startWindow(context, origin) {
             event.data?.type !== "repo.ing.host.ready") return;
         const {port1, port2} = new MessageChannel();
         window.sessionPort = port1;
-        host.postMessage({type: "repo.ing.host.start", items: [item], light: false,
+        host.postMessage({type: "repo.ing.host.start", items: [item], light: false, limits: {rate: 2000000, total: 1000000000},
           bytes: item.folderBytes + item.manifestBytes}, location.origin, [port2]);
       };
     };
@@ -188,6 +195,9 @@ test("a host window keeps serving verified pins over Bitswap after the catalog c
     assert.equal(source?.provider.toString(), host.peer);
   }
   assert.deepEqual(lengths, [115, 2, 104, 12, 1048576, 31]);
+  const charged = await frame.evaluate(() => window.grantedBytes);
+  const payload = lengths.reduce((sum, length) => sum + length, 0);
+  assert.ok(charged > payload && charged < payload + 4096, "Bitswap payload and framing charged");
   await page.locator("#stopHost").click();
   await page.locator("#sessionResult").filter({hasText: "cleared"}).waitFor();
   assert.equal(await page.evaluate(() => window.finalNodeStatus), "stopped");

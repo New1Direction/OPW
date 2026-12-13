@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' wss://relay.damus.io wss://relay.primal.net wss://nos.lol; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://ipfs.filebase.io https://ipfs.6529.io https://huggingface.co https://*.hf.co https://cdn-lfs.huggingface.co wss://relay.damus.io wss://relay.primal.net wss://nos.lol; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Browse open model weights from Google, Qwen, OpenAI, Mistral AI and more. Download GGUF files from Hugging Face or IPFS and help host open weights.">
 <meta property="og:title" content="Open weights · repo.ing">
@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="catalog.css?v=2">
 <link rel="stylesheet" href="ipfs.css?v=9">
 <link rel="stylesheet" href="preservation.css?v=8">
-<script type="module" src="catalog.js?v=9"></script>
+<link rel="stylesheet" href="safety.css?v=10">
+<script type="module" src="catalog.js?v=10"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -109,6 +110,7 @@
    </div>
    <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
   </div>
+  <p class="privacyNote"><strong>IPFS privacy</strong> Browsing stays on this site. Downloading shares your IP address and file request with the gateway. Hosting publishes which content you share.</p>
   <p id="archiveError" role="status">Loading the IPFS archive…</p>
   <div id="archiveData" hidden>
    <div class="bar">
@@ -138,6 +140,10 @@
    <a id="ipfsTab" href="#host"><i data-icon="cube"></i>IPFS hosting</a>
    <a id="torrentTab" href="#seed"><i data-icon="drive"></i>Torrent app <span id="seedTotal" hidden></span></a>
   </div>
+  <div id="relayPrivacy" class="privacyNote" hidden>
+   <div><strong>Public network</strong> Connecting reveals your IP address to relays. Requests and receipts can remain public. Peers can see your IP and the files you share. Disconnecting here leaves any separate host window running.</div>
+   <button id="relayToggle" type="button" disabled>Connect to relays</button>
+  </div>
   <div id="preservationPanel" hidden><p role="status">Loading the preservation dashboard…</p></div>
   <div id="poolPanel" hidden>
    <div id="poolActions">
@@ -147,31 +153,35 @@
      <label for="poolModel">Model to preserve</label>
      <select id="poolModel" disabled></select>
      <p id="requestInfo" class="poolNote"></p>
+     <p id="requestRisk" class="scriptRisk" hidden></p>
      <button id="requestModel" class="download" type="button" aria-describedby="poolDisclosure requestInfo" disabled>Request preservation</button>
      <p id="requestResult" role="status" hidden></p>
     </section>
     <section class="poolCard" id="volunteerCard" aria-labelledby="volunteerTitle">
      <h2 id="volunteerTitle"><i data-icon="drive"></i><span id="volunteerHeading">Volunteer storage</span></h2>
      <div id="queueVolunteer">
-      <p>A small window will download, verify and share one matching folder over IPFS. Its status is public.</p>
+      <p>Volunteering connects to public relays, then downloads and shares one matching folder over IPFS. Peers see your IP address.</p>
       <label for="poolBudget">Storage budget</label>
       <select id="poolBudget" disabled></select>
       <details id="poolChoices"><summary id="eligibleCount">Eligible models and licenses</summary><div id="eligibleModels"></div></details>
      </div>
      <div id="pilotVolunteer" hidden>
-      <p>Download 26 MB and share YOLOS Tiny over IPFS. Keep the host window open. Peers can see your public IP address and each full check uploads another 26 MB.</p>
+      <p>Connect to relays, download 26 MB and share YOLOS Tiny over IPFS. Keep the host window open. Peers can see your public IP address and each full check uploads another 26 MB.</p>
       <p id="pilotWindow" hidden>Hosting opts you into a remote test scheduled about every 15 minutes. Allow 30 minutes or more. The test ends after the first success or Dec 14 at 11:19 AM Pacific. <a href="https://github.com/New1Direction/OPW/actions/workflows/yolos-integration.yml" target="_blank" rel="noopener noreferrer">See test runs</a></p>
       <p><a href="https://www.apache.org/licenses/LICENSE-2.0.txt" target="_blank" rel="noopener noreferrer">Apache 2.0 license</a> · <a href="#pool">Volunteer for any model</a></p>
      </div>
+     <p id="poolRisks" class="scriptRisk" hidden></p>
+     <fieldset class="uploadLimits" id="poolLimits" aria-label="Volunteer upload limits"></fieldset>
      <button id="volunteerStorage" class="download" type="button" aria-describedby="poolDisclosure eligibleCount" disabled>Volunteer storage</button>
      <div id="poolSession" hidden>
       <button id="poolFocus" type="button">Show window <i data-icon="external"></i></button>
       <button id="poolStop" type="button">Stop &amp; clear</button>
      </div>
+     <p class="uploadMeter" id="poolUpload" hidden></p>
      <p id="volunteerResult" role="status" hidden></p>
     </section>
    </div>
-   <p id="poolDisclosure">Relays and peers can see your IP address. Hosting allows other browsers to retrieve the full folder for direct checks. This uses disk space and upload bandwidth. Leave room for storage overhead and keep the host window open.</p>
+   <p id="poolDisclosure">Volunteering connects your host window to public relays and peers. They can see your IP address. Hosting allows other browsers to retrieve the full folder for direct checks. This uses disk space and upload bandwidth. Leave room for storage overhead and keep the host window open.</p>
    <div class="poolHeading">
     <h2>Preservation queue</h2>
     <span id="poolStatus" role="status">Connecting…</span>
@@ -206,6 +216,7 @@
    <p class="hostSource">Only public builds with matching file lists, sizes and published checksums are listed. Seeder counts are a snapshot. Availability can change.</p>
   </div>
   <div id="ipfsPanel">
+  <p class="privacyNote"><strong>Hosting is public</strong> Peers can see your IP address and the IDs of files you share. A record may remain after you stop. Browser limits only apply to this site. <a href="https://docs.ipfs.tech/concepts/privacy-and-encryption/" target="_blank" rel="noopener noreferrer">IPFS privacy guide</a></p>
   <p id="inviteError" role="status" hidden>This invitation doesn’t match a public build. <a href="#host">Browse public builds</a></p>
   <div id="planner" hidden>
    <section aria-labelledby="choose" id="selectionPanel">
@@ -237,6 +248,7 @@
       </div>
      </fieldset>
      <p id="modeInfo" aria-live="polite"></p>
+     <fieldset class="uploadLimits" id="hostLimits" aria-label="Browser upload limits"></fieldset>
      <p id="shareWarning" class="hint"></p>
      <details id="selectionDetails">
       <summary id="selectionTitle"></summary>
@@ -260,6 +272,7 @@
      <div class="sessionState"><span></span><h3 id="sessionTitle" role="status"></h3></div>
      <p id="sessionDetail"></p>
      <progress id="downloadBar" aria-label="Download progress"></progress>
+     <p class="uploadMeter" id="uploadMeter" hidden></p>
      <p id="sessionInfo" aria-live="polite"></p>
      <button id="showWindow" type="button" hidden>Show host window <i data-icon="external"></i></button>
      <button id="stopHost" type="button">Stop &amp; clear files</button>
@@ -291,7 +304,7 @@
  <p>GGUF packages model weights and configuration in a single file. You need a compatible app to use it.</p>
  <ol>
   <li><b>Choose a file</b><p>Start with the suggested version. Q4 uses roughly four bits per weight, while Q8 keeps more precision and usually needs more memory. File size is disk space. Allow additional memory for the app and your conversation.</p></li>
-  <li><b>Download and verify</b><p>Download gets the selected file from Hugging Face. Choose IPFS on supported files to use a public gateway or your own IPFS node. Open a model’s details to check the uploader, license and SHA-256 checksum. Some builds come from community contributors.</p></li>
+  <li><b>Download and verify</b><p>Download checks size and SHA-256 before saving. If you download externally, use Check a local file to verify it here. A match confirms file integrity. It cannot certify the model or its code as safe. Some builds come from community contributors.</p></li>
   <li><b>Open it locally</b><p>Use an up-to-date GGUF runtime that supports the model. With <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener noreferrer">llama.cpp</a> installed, open a terminal in your downloads folder and replace the example filename below.</p>
   <code>llama-cli -m "model.gguf"</code></li>
  </ol>

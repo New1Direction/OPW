@@ -50,7 +50,7 @@ export async function advertise(peer,roots,signal,report) {
   }
 }
 
-export async function runSession(items,db,signal,report,create=createPeer,fetcher=fetch) {
+export async function runSession(items,db,signal,report,create=createPeer,fetcher=fetch,limiter) {
   const store=new IDBBlockstore(db);
   let node;
   try {
@@ -60,7 +60,7 @@ export async function runSession(items,db,signal,report,create=createPeer,fetche
       onProgress:event=>report({phase:"download",...event})});
     signal.throwIfAborted();
     report({phase:"pinning"});
-    node=create(store);
+    node=create(store,{},limiter);
     const pins=new Set(items.filter(e=>e.selected).flatMap(e=>[e.folder,e.manifest]));
     // The verified folder already includes all child file blocks. Pin it
     // recursively once, and separately pin each selected manifest.

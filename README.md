@@ -1,12 +1,16 @@
 # repo.ing · Open weights
 
-**[Browse the model library](https://new1direction.github.io/OPW/)**
+**[Browse the model library](https://weights.repo.ing/)** · [GitHub Pages mirror](https://new1direction.github.io/OPW/)
 
 Pick a text model, select a GGUF file and use **Download** to retrieve it directly from Hugging Face. Search by model or publisher, filter by file size or task, and save models in your browser. Opening the catalog never requests weights. The site has no account system.
 
+**Download & verify** checks the size and SHA-256 against the catalog on your device before saving. With a browser file picker, choose the destination first. Other browsers use temporary storage, then offer **Save verified file**. If the source blocks browser verification or storage is unavailable, an explicitly unverified link may be offered. Use **Check a local file** to verify a copy without uploading it. A mismatch stops the save. External tools and links are outside these checks.
+
+Warnings identify custom code and script or patch filenames across shared folders. They cannot detect malicious content or certify that a matching file is safe. Review the publisher and code before running anything.
+
 Select a model name to see its original repository, GGUF uploader, license, pinned revision, SHA-256 digest and resumable curl command. Some GGUF files come from community contributors. File size refers to disk space. Check runtime compatibility, memory needs and license terms before use.
 
-### [Download via IPFS](https://new1direction.github.io/OPW/#ipfs)
+### [Download via IPFS](https://weights.repo.ing/#ipfs)
 
 The archive lists **297 registry entries** from [6529](https://6529.io/ai/models/pinned), including different versions of the same model. Search by name, publisher or task, then filter by output, access or format. The [snapshot](docs/ipfs.json) contains 170 GGUF, 122 safetensors and 5 GGML builds. Five individual files also match the single-file library by filename, size and published SHA-256.
 
@@ -14,15 +18,17 @@ The archive lists **297 registry entries** from [6529](https://6529.io/ai/models
 
 **28 entries require license review.** Select **Review** and find the exact build on 6529. Where 6529 offers access and you are eligible, review and accept the terms there. Paste its folder and manifest IDs back into the dialog. The site checks their combined hash against the registry locally and keeps the pair only in memory for this page session. That check establishes an ID match only. Eligibility and compliance are the user’s responsibility. Some licenses have territory restrictions.
 
-### [Community hosting pool](https://new1direction.github.io/OPW/#pool)
+### [Community hosting pool](https://weights.repo.ing/#pool)
 
-**Request a copy.** Choose any of the 269 public builds and click **Request preservation**. A relay must acknowledge the signed request before the page calls it published. The model name is public. Requests appear for up to 24 hours. A request cannot guarantee a copy, and relays can drop events or retain them after expiration.
+**Request a copy.** Select **Connect to relays**. Choose any of the 269 public builds and click **Request preservation**. A relay must acknowledge the signed request before the page calls it published. The model name is public. Requests appear for up to 24 hours. A request cannot guarantee a copy, and relays can drop events or retain them after expiration.
 
-**Volunteer storage.** Choose a budget and click **Volunteer up to 100 MB** or the amount selected. The independent window can wait for a future request. Leave it open and the device awake. It downloads at most one matching folder and one manifest per session, verifies them and shares over IPFS. The default limit is 100 MB. Leave space for browser indexes and network overhead. **Stop & clear** cancels pending work and removes temporary files. Closing the host window or quitting the browser ends browser hosting.
+**Volunteer storage.** Choose a budget and click **Volunteer up to 100 MB** or the amount selected. The independent window can wait for a future request. Leave it open and the device awake. It downloads at most one matching folder and one manifest per session, verifies them and shares over IPFS. The default storage limit is 100 MB. Leave space for browser indexes and network overhead. **Stop & clear** cancels pending work and removes temporary files. Closing the host window or quitting the browser ends browser hosting.
+
+**Browser upload limits.** Before volunteering or starting a browser IPFS host, choose a speed and session cap. The default is 2 MB/s and 1 GB per session across all peers. The meter counts bytes reserved for IPFS Bitswap and direct WebRTC uploads, including interrupted writes. Hosting stops and clears its temporary files when the next chunk would exceed the cap or the cap is reached. Other network traffic, protocol overhead, external IPFS nodes and torrent clients are outside these limits.
 
 The queue prefers requests without a recent host report and then older requests. Concurrent volunteers may pick the same model. The client only accepts public identifiers from its integrity-pinned catalog. It counts every file in shared folders and never downloads code or weights from a URL in a request. Gated builds remain excluded even if a local user has entered their IDs.
 
-**Privacy and trust.** Opening the pool connects to three public Nostr relays. Relays see IP addresses and can retain signed events. [The client](browser-host/pool-wire.js) generates a new in-memory key for each connection group. No account, real name, credentials or exact storage budget are sent. Requests and volunteer updates use application-specific [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) addressable kind 39429, topic `repo-ing-pool-v1`, and [expiration tags](https://github.com/nostr-protocol/nips/blob/master/40.md). The client also checks expiration locally.
+**Privacy and trust.** The pool and dashboard open without connecting to relays. **Connect to relays** opens a session with three public Nostr relays. Volunteering starts a separate connection that stays open until hosting stops. Relays see IP addresses and can retain signed events. [The client](browser-host/pool-wire.js) generates a new in-memory key for each connection group. No account, real name, credentials or exact storage budget are sent. Requests and volunteer updates use application-specific [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) addressable kind 39429, topic `repo-ing-pool-v1`, and [expiration tags](https://github.com/nostr-protocol/nips/blob/master/40.md). The client also checks expiration locally.
 
 A volunteer reports waiting, copying, local verification or IPFS announcements. Reports are renewed every two minutes and expire after five minutes without renewal. Signatures authenticate the report’s author key only. They cannot prove the user is unique, the model is retrievable, or the volunteer will keep it online. The pool offers no replication guarantee. Signed spam and dishonest reports remain possible. The browser treats reports as hints, bounds event sizes and verification work, and uses a single storage lock.
 
@@ -34,7 +40,7 @@ One browser submits a signed preservation request. A second browser accepts the 
 
 The host and verifier sign a receipt. A fresh dashboard must read it back, count one checked host and return to zero after shutdown. The test checks that the browser database was deleted. Inspect the workflow summary for the result and test receipt ID. All peers and three private relays run on one machine. This cannot establish public reachability, independent ownership or ongoing availability. Test results never credit the public dashboard.
 
-### [Host YOLOS Tiny for the first live integration test](https://new1direction.github.io/OPW/?v=9#pool/yolos-tiny)
+### [Host YOLOS Tiny for the first live integration test](https://weights.repo.ing/#pool/yolos-tiny)
 
 One volunteer can test the direct retrieval path. Open the invitation, choose **Host YOLOS Tiny**, then leave the host window open and the device awake. The link fixes the build even when the request queue changes. Opening the invitation alone never starts a download. The volunteer downloads 26 MB, shares it publicly and may upload another 26 MB per complete check, plus overhead. Peers can see the host’s IP address. **Stop & clear** ends hosting.
 
@@ -42,11 +48,11 @@ Until **December 14, 2026 at 11:19 AM Pacific**, that button also opts the sessi
 
 The [test](browser-host/pilot/check.js) requires a fresh signed opt-in. It tests one unchecked host per run, using the same browser transfer and verification code as the dashboard. It pins the catalog, build, folder, manifest, **26,001,684 bytes** and **32 blocks**. It never executes model code, fetches from a gateway, uploads artifacts or saves weights. Only public IPv4 UDP candidates are eligible for the automated WebRTC connection. Restrictive networks or unavailable relays can prevent a check. An idle run can finish green while still waiting for a volunteer.
 
-**Verify the result.** Open [Hosts and receipts](https://new1direction.github.io/OPW/?v=9#preservation/yolos-tiny) for YOLOS Tiny. For an automated check, follow the reported run link and match its receipt ID to the **Verified** entry in the GitHub job summary. A signed reference to a run alone cannot authenticate GitHub. The test requires a positive relay acknowledgment and a fresh subscription that reads back the same receipt. A separate job disables only this pilot workflow on the first confirmed pass or expiry. The test job has read-only repository permissions, uses no account secrets and runs only on this public repository’s main branch.
+**Verify the result.** Open [Hosts and receipts](https://weights.repo.ing/#preservation/yolos-tiny) for YOLOS Tiny. For an automated check, follow the reported run link and match its receipt ID to the **Verified** entry in the GitHub job summary. A signed reference to a run alone cannot authenticate GitHub. The test requires a positive relay acknowledgment and a fresh subscription that reads back the same receipt. A separate job disables only this pilot workflow on the first confirmed pass or expiry. The test job has read-only repository permissions, uses no account secrets and runs only on this public repository’s main branch.
 
-### [Preservation dashboard](https://new1direction.github.io/OPW/#preservation)
+### [Preservation dashboard](https://weights.repo.ing/#preservation)
 
-Browse 269 public builds, filter by **Ready to check** or **In queue**, or open a [specific build](https://new1direction.github.io/OPW/#preservation/yolos-tiny). Browsing reads relay metadata only. A volunteer who has finished local checks can answer one direct retrieval at a time while the host window stays open. This can consume the full folder’s worth of upload bandwidth on each check.
+Browse 269 public builds, filter by **Ready to check** or **In queue**, or open a [specific build](https://weights.repo.ing/#preservation/yolos-tiny). Select **Connect to relays** to read the live queue and coverage metadata. A volunteer who has finished local checks can answer one direct retrieval at a time while the host window stays open. This can consume the full folder’s worth of upload bandwidth on each check.
 
 On a separate device choose **Check host**, review the size and licenses, then **Download & check**. This transfers the entire folder, including sibling files and notices, plus the selected manifest. The [verifier](browser-host/retrieval.js) checks each IPFS block, the folder layout, paths, lengths and whole-file SHA-256 digests. It discards the bytes as it goes. The [direct channel](browser-host/channel.js) reads only the selected host’s local blockstore. It never falls back to a gateway, another peer or a verifier cache. Closing the dialog cancels the transfer. Local checks, aborted transfers and failures earn no coverage.
 
@@ -63,7 +69,7 @@ On a separate device choose **Check host**, review the size and licenses, then *
 
 **Privacy.** The [connection setup](browser-host/mailbox.js) encrypts WebRTC offers and answers for the addressed session over the pool relays. Session keys, timing, model identifiers and successful receipts are public. WebRTC peers and the Cloudflare STUN service can see IP addresses. There is no TURN fallback, so some network pairs cannot connect. No account, paid backend or automatic model downloads are needed to view coverage.
 
-### [Help host](https://new1direction.github.io/OPW/#host)
+### [Help host](https://weights.repo.ing/#host)
 
 Click **Start hosting** to share the default 26 MB folder, or select other builds first. With **Host window** selected, wait for the message that you can close the catalog tab. The small window now owns the download, storage and IPFS connection. You can minimize it. Leave that window open and your device awake. No installation, terminal, GPU or account is needed.
 
@@ -90,7 +96,7 @@ cd ..
 node_modules/.bin/playwright test -c e2e/catalog.config.mjs
 ```
 
-### [Seed with a torrent app](https://new1direction.github.io/OPW/#seed)
+### [Seed with a torrent app](https://weights.repo.ing/#seed)
 
 Select **Open magnet** to hand a build to an existing torrent app. The browser or app may ask for confirmation. Once the app accepts the transfer, you can quit the browser. Keep the app running and seeding enabled. If the link does nothing, expand **Files, sources and magnet** and paste the magnet into your client. This shares the model over BitTorrent. It does not pin an IPFS folder. Peers, trackers and web seeds may see your IP address.
 
@@ -116,7 +122,7 @@ python3 -B scripts/check-torrents.py --online
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
-The online check reads Hugging Face repository metadata and makes anonymous HEAD requests through the download redirects. It compares sizes and published hashes without transferring or executing weights. For independent verification after downloading, use `shasum -a 256 "model.gguf"` on macOS or `sha256sum "model.gguf"` on Linux and compare all 64 hexadecimal characters.
+The online check reads Hugging Face repository metadata and makes anonymous HEAD requests through the download redirects. It compares sizes and published hashes without transferring or executing weights. When editing `models.json`, update its SHA-256 integrity pin in `docs/catalog.js`. The offline check requires a match. For independent verification after downloading, use `shasum -a 256 "model.gguf"` on macOS or `sha256sum "model.gguf"` on Linux and compare all 64 hexadecimal characters.
 
 To refresh torrent candidates, use a fresh metadata cache outside the repository. Run `python3 -B scripts/check-torrents.py --discover --online --cache /path/to/fresh-cache`. Review skipped builds and matches, then repeat with `--write`, inspect the changes and update the integrity pin in [seeding.js](docs/seeding.js). Only use a cache collected on the observation date. The online check without discovery compares published builds and allows seeder counts to change.
 
@@ -126,7 +132,7 @@ The IPFS check validates the snapshot hash, browser integrity pin and conditiona
 
 Weightlink lets a client send an encrypted request through a relay to a provider running an existing text model. Clients can use the protocol without a Weightlink account. The provider opens an outbound connection and signs the final usage receipt.
 
-**[Try the browser lab](https://new1direction.github.io/OPW/lab.html)** · [Download the node](https://github.com/New1Direction/OPW/releases) · [Read the protocol](PROTOCOL.md)
+**[Try the browser lab](https://weights.repo.ing/lab.html)** · [Download the node](https://github.com/New1Direction/OPW/releases) · [Read the protocol](PROTOCOL.md)
 
 This is a **developer preview**. The browser lab runs a client, a relay transcript and a simulated provider in one tab. It uses the Go protocol compiled to WebAssembly. Edit the example, select **Encrypt & send**, then try **Flip a bit**. The test changes the encrypted request and shows the provider rejecting it. All replies are simulated. The site serves static files only.
 

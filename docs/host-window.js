@@ -1,6 +1,6 @@
 import { $ } from "./ui.js";
 import { amount } from "./archive.js";
-import { describe, isSupported, ownSession } from "./host-runtime.js?v=8";
+import { describe, isSupported, ownSession } from "./host-runtime.js?v=10";
 
 // A link, reload, restored session or embedded page must never start hosting.
 // Accept one live handoff from the exact catalog window. No URL or saved IDs.
@@ -22,7 +22,7 @@ function result(message,bad=false) {
   document.title="Hosting stopped · repo.ing";
 }
 
-async function host({items,bytes,light,pool=false,pilot=false},port) {
+async function host({items,bytes,light,pool=false,pilot=false,limits},port) {
   const send=event=>port.postMessage(event);
   const control=new AbortController();
   const stop=()=>{
@@ -51,9 +51,12 @@ async function host({items,bytes,light,pool=false,pilot=false},port) {
     port.onmessage=({data})=>{ if (data==="stop") stop(); };
     window.addEventListener("pagehide",leaving,{once:true});
     describe({},bytes);
-    let actual=bytes;
+    let actual=bytes,exhausted=false;
     const update=event=>{
+      if (event.phase==="quota") exhausted=true;
       if (event.phase==="matched") {
+        $("hostWarning").hidden=!event.risk;
+        $("hostWarning").textContent=event.risk || "";
         actual=event.bytes;
         $("windowModel").textContent=event.label;
         $("windowBytes").textContent=amount(actual);
@@ -65,10 +68,10 @@ async function host({items,bytes,light,pool=false,pilot=false},port) {
       send({...event,title});
     };
     if (pool) {
-      const {volunteer}=await import("./pool-volunteer.js?v=9");
-      await volunteer(items,bytes,control.signal,update,pilot);
-    } else await ownSession(items,bytes,control.signal,update);
-    result("Stopped. Temporary hosting files cleared.");
+      const {volunteer}=await import("./pool-volunteer.js?v=10");
+      await volunteer(items,bytes,control.signal,update,pilot,limits);
+    } else await ownSession(items,bytes,control.signal,update,limits);
+    result((exhausted?"Upload limit reached.":"Stopped.")+" Temporary hosting files cleared.");
     send({phase:"closed"});
   } catch (error) {
     const message=error.message || "Hosting stopped. Check browser storage and try again.";

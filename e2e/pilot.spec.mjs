@@ -74,9 +74,10 @@ for (const active of [true,false]) {
 test("an automated receipt has a fixed GitHub origin, an ID to compare and no automatic navigation",async({context,page})=>{
   const {sent,blocked}=await harness(context,true);
   await page.goto(origin+"/#preservation/yolos-tiny");
+  await page.locator("#relayToggle").click();
   await expect(page.locator("#preservationStatus.online")).toBeVisible();
   await page.evaluate(async()=>{
-    const {createDashboard}=await import("./preservation-view.js?v=9");
+    const {createDashboard}=await import("./preservation-view.js?v=10");
     const name="yolos-tiny",host="a".repeat(64);
     const item={name,title:"YOLOS Tiny",publisher:"hustvl",search:"yolostiny",format:"safetensors",
       folderBytes:25999288,manifestBytes:2396};

@@ -6,7 +6,7 @@ const invalid=()=>new Error("Unexpected message from the transfer peer.");
 // One ordered, reliable DataChannel per attempt. The caller owns the peer
 // connection and closes it on either outcome. Bound both ends' JS buffers,
 // including when the other side sends faster than we can hash or rejects us.
-async function transfer(channel,external,run) {
+async function transfer(channel,external,run,limiter) {
   external?.throwIfAborted();
   if (channel.readyState!=="open" || !channel.ordered ||
       channel.maxRetransmits!=null || channel.maxPacketLifeTime!=null)
@@ -45,6 +45,10 @@ async function transfer(channel,external,run) {
       await pause();
     }
     signal.throwIfAborted();
+    if (limiter && typeof data!=="string") {
+      await limiter.take(data.byteLength,signal);
+      signal.throwIfAborted();
+    }
     if (drain) channel.bufferedAmountLowThreshold=0;
     channel.send(data);
     progress();
@@ -81,7 +85,7 @@ async function transfer(channel,external,run) {
 
 const counters=({bytes,blocks})=>bytes+" "+blocks;
 
-export async function serveBlocks({channel,items,store,signal,finish}) {
+export async function serveBlocks({channel,items,store,signal,finish,limiter}) {
   return transfer(channel,signal,async({signal,next,send})=>{
     // Either side can attach its listener first. Repeat the greeting once
     // when the verifier announces itself, in case it missed our first one.
@@ -132,7 +136,7 @@ export async function serveBlocks({channel,items,store,signal,finish}) {
     await send("token "+token);
     if (await next()!=="ack") throw invalid();
     return result;
-  });
+  },limiter);
 }
 
 export async function checkBlocks({channel,items,signal,onProgress}) {

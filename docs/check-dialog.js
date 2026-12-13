@@ -1,7 +1,8 @@
+import { scriptRisk } from "./script-risk.js";
 import { $, el, show, link } from "./ui.js";
 import { amount, format } from "./archive.js";
 import { sizeOf } from "./pool-plan.js";
-import { checkLease } from "./host-runtime.js?v=8";
+import { checkLease } from "./host-runtime.js?v=10";
 
 export function inspectPeer(catalog,item,host,wire) {
   const total=sizeOf(item);
@@ -15,6 +16,8 @@ export function inspectPeer(catalog,item,host,wire) {
   field("Full transfer",amount(total)+" · "+total.toLocaleString()+" bytes before overhead");
   const licenses=el("details","checkLicenses",el("summary","","Included builds and licenses"),
     ...items.map(e=>el("p","note",link(e.url,e.name)," · ",e.licenseUrl?link(e.licenseUrl,e.license):e.license)));
+  const risk=scriptRisk(item);
+  if (risk) field("Code warning",el("span","scriptRisk",risk));
   const disclosure=el("p","","This downloads the full folder and manifest directly from the volunteer. Your browser checks every block and file, then discards the bytes. No gateway or local cache is used.");
   const privacy=el("p","note","The peer and network services can see your IP address. A successful check publishes the build, session keys, time and totals. Relays may keep these records. Close this dialog to stop a transfer.");
   const status=el("p","note"),progress=el("progress"),button=el("button","download","Download & check "+amount(total));
@@ -45,7 +48,7 @@ export function inspectPeer(catalog,item,host,wire) {
     status.textContent="Connecting directly to the volunteer…";
     try {
       const result=await checkLease(async()=>{
-        const {checkHost}=await import("./direct.min.js?v=9");
+        const {checkHost}=await import("./direct.min.js?v=10");
         signal.throwIfAborted();
         return checkHost({wire,host:host.pubkey,items,signal,onProgress({bytes,label}){
           progress.value=bytes;

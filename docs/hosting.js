@@ -1,7 +1,8 @@
 import { invite } from "./seeding.js";
 import { $, icon, el, link, show, copyLine } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
-import { browserHost } from "./tab-host.js?v=9";
+import { browserHost } from "./tab-host.js?v=10";
+import { flagFolders, scriptRisk } from "./script-risk.js";
 
 // Pinning a folder also pins files from sibling variants. Charge each CID once.
 function plan(items) {
@@ -13,8 +14,25 @@ function plan(items) {
   return {pins,used:Array.from(pins.values()).reduce((a,b)=>a+b,0)};
 }
 
+function selectionRisk(items) {
+  const warnings=[];
+  if (items.some(item=>item.folderScripts)) warnings.push("Selected folders include scripts.");
+  if (items.some(item=>item.folderPatches)) warnings.push("Selected folders include code patches.");
+  if (items.some(item=>item.code)) warnings.push("Some models require custom code.");
+  if (warnings.length) warnings.push("Hosting stores and shares files without running them. Review any code before use.");
+  return warnings.join(" ");
+}
+
 export function buildPlanner(entries,open,authorize) {
   const browser=browserHost(entries,exportList);
+  const warning=el("p","scriptRisk");
+  warning.id="selectionRisk";
+  warning.setAttribute("aria-live","polite");
+  $("shareWarning").after(warning);
+  for (const id of ["startHost","review"]) {
+    const button=$(id);
+    button.setAttribute("aria-describedby",((button.getAttribute("aria-describedby")||"")+" "+warning.id).trim());
+  }
   const budgets=[1,10,100,1000,6000];
   const selected=new Set(),matchesTorrent=new Set();
   const rows=new Map();
@@ -43,6 +61,8 @@ export function buildPlanner(entries,open,authorize) {
     $("hostStatus").textContent=selected.size+(selected.size===1?" entry":" entries")+" selected · "+
       (valid?amount(Math.abs(left))+(left<0?" over budget":" left"):"Enter a whole GB limit");
     $("review").disabled=!valid || !used || left<0;
+    warning.textContent=selectionRisk([...selected]);
+    warning.hidden=!warning.textContent;
     browser.update(selected,used,!$("review").disabled);
     $("clearBundles").disabled=!used;
     updateInvite();
@@ -93,6 +113,8 @@ export function buildPlanner(entries,open,authorize) {
   function fillRow(item,row) {
     const name=el("span","bundleName",item.title,
       el("small","",format(item)+(item.folderBytes>item.size?" · Shared folder":"")));
+    const risk=scriptRisk(item);
+    if (risk) name.append(el("small","scriptRisk",risk));
     const size=el("span","bundleSize",amount(item.folderBytes+item.manifestBytes));
     if (item.folder) {
       const input=el("input");
@@ -149,7 +171,11 @@ export function buildPlanner(entries,open,authorize) {
   return {
     choose,
     torrents(names){for (const name of names) matchesTorrent.add(name); updateInvite();},
-    unlock(item){fillRow(item,rows.get(item));updateSelection();}
+    unlock(item) {
+      flagFolders(entries);
+      for (const [sibling,row] of rows) if (sibling.folder===item.folder) fillRow(sibling,row);
+      updateSelection();
+    }
   };
 }
 
@@ -169,18 +195,23 @@ function exportList(items) {
 
 function review(items) {
   const {pins,used}=plan(items);
+  const warning=selectionRisk(items);
   const title=el("h2","","Review pin commands");
   title.id="modalTitle";
   const sources=el("details","sources",el("summary","","Review sources and licenses ("+items.length+")"));
   for (const item of items) {
     const license=item.licenseUrl?link(item.licenseUrl,item.license):item.license;
-    sources.append(el("div","",link(item.url,item.name)," · ",license));
+    const source=el("div","",link(item.url,item.name)," · ",license);
+    const risk=scriptRisk(item);
+    if (risk) source.append(el("small","scriptRisk"," · "+risk));
+    sources.append(source);
   }
   const commands=Array.from(pins.keys(),cid=>"ipfs pin add "+cid).join("\n");
   const output=copyLine("pin commands",commands);
   output.classList.add("pinCommands");
   output.querySelector("button").append("Copy commands");
   show(title,
+    ...(warning?[el("p","scriptRisk",warning)]:[]),
     el("p","",amount(used)+" before overhead · "+pins.size+" pins. Each shared folder downloads once, including any other builds in it. Each build also has a separate manifest."),
     el("p","note","Hosting uses upload bandwidth. Your IP address, peer ID and shared content IDs can be ",
       link("https://docs.ipfs.tech/concepts/privacy-and-encryption/","publicly visible"),"."),
