@@ -217,7 +217,7 @@ for(const fault of ["unavailable","mismatched","unsafe"]){
   });
 }
 
-test("one click starts an isolated browser session and Stop clears its database",async({page,context,baseURL})=>{
+test("the catalog can control a separate window and Stop clears its database",async({page,context,baseURL})=>{
   // Hold a synthetic response before any data can reach a public peer.
   let started;
   const requested=new Promise(resolve=>{started=resolve;});
@@ -233,12 +233,17 @@ test("one click starts an isolated browser session and Stop clears its database"
   await expect(page.locator(".bundle input:checked")).toHaveCount(1);
   await expect(page.locator("#startLabel")).toContainText("26 MB");
   await expect(page.locator("iframe")).toHaveCount(0);
-  await page.locator("#startHost").click();
+  await expect(page.locator("#windowHost")).toBeChecked();
+  const [host]=await Promise.all([page.waitForEvent("popup"),page.locator("#startHost").click()]);
   try {
     await requested;
+    await expect(host.locator("#sessionPanel")).toBeVisible();
+    await expect(page.locator("#sessionInfo")).toContainText("You can close");
+    await expect(page.locator("iframe")).toHaveCount(0);
     await expect(page.locator("#sessionPanel")).toBeVisible();
     const second=await context.newPage();
     await second.goto(baseURL+"/#host");
+    await second.locator("#inlineHost").check();
     await second.locator("#startHost").click();
     await expect(second.locator("#sessionResult")).toContainText("Another tab");
     await second.close();
@@ -247,6 +252,7 @@ test("one click starts an isolated browser session and Stop clears its database"
     await page.locator("#quickStop").click();
     await page.locator("#helpHost").click();
     await expect(page.locator("#sessionResult")).toContainText("cleared");
+    await expect(host.locator("#sessionResult")).toContainText("cleared");
     await expect(page.locator("iframe")).toHaveCount(0);
     expect(await page.evaluate(async()=>(await indexedDB.databases())
       .some(d=>d.name==="repo.ing.ipfs.session.v1"))).toBe(false);
@@ -261,6 +267,7 @@ test("browser host detects a corrupt manifest before requesting any weights",asy
     return r.fulfill({headers:{"access-control-allow-origin":"*"},body:"x".repeat(item.manifestBytes)});
   });
   await page.goto("/#host");
+  await page.locator("#inlineHost").check();
   await page.locator("#startHost").click();
   await expect(page.locator("#sessionResult")).toContainText("Manifest verification failed");
   expect(count).toBe(1);
@@ -273,6 +280,7 @@ test("storage quota and invalid budgets stop a session before requests",async({p
     Object.defineProperty(navigator.storage,"estimate",{value:async()=>({quota:100000,usage:2000})});
   });
   await page.goto("/#host");
+  await page.locator("#inlineHost").check();
   await page.locator("#startHost").click();
   await expect(page.locator("#sessionResult")).toContainText("Not enough browser storage");
   await expect(page.locator("iframe")).toHaveCount(0);
@@ -282,32 +290,40 @@ test("storage quota and invalid budgets stop a session before requests",async({p
   await expect(page.locator("#startHost")).toBeDisabled();
 });
 
-test("bundled host verifies an offline fixture and waits for peers without claiming to share",async({page,baseURL})=>{
+async function serveOffline(context,baseURL,hold=Promise.resolve()) {
   // Use the deployed bundle with its default transports. Deny all peer traffic,
   // including WebRTC ICE and WebSockets, and supply the entire folder in memory.
-  await page.addInitScript(()=>{
+  await context.addInitScript(()=>{
     window.RTCPeerConnection=class extends RTCPeerConnection {
       constructor(config) { super({...config,iceServers:[]}); }
       setRemoteDescription() { return Promise.reject(new Error("Offline test")); }
     };
   });
-  await page.routeWebSocket("**/*",socket=>socket.close());
-  await page.route(/^https:\/\/(dns\.google|cloudflare-dns\.com|delegated-ipfs\.dev)\//,r=>r.abort());
+  await context.routeWebSocket("**/*",socket=>socket.close());
+  await context.route(/^https:\/\/(dns\.google|cloudflare-dns\.com|delegated-ipfs\.dev)\//,r=>r.abort());
   const rows=structuredClone(entries);
   Object.assign(rows.find(e=>e.name==="yolos-tiny"),fixture,{title:"Offline fixture"});
   const body=JSON.stringify(rows);
   const integrity="sha256-"+createHash("sha256").update(body).digest("base64");
   const client=readFileSync(new URL("../docs/ipfs.js",import.meta.url),"utf8")
     .replace(/sha256-[a-zA-Z0-9+/]+=*/,integrity);
-  await page.route(baseURL+"/ipfs.js?*",r=>r.fulfill({contentType:"text/javascript",body:client}));
-  await page.route(baseURL+"/ipfs.json*",r=>r.fulfill({contentType:"application/json",body}));
+  await context.route(baseURL+"/ipfs.js?*",r=>r.fulfill({contentType:"text/javascript",body:client}));
+  await context.route(baseURL+"/ipfs.json*",r=>r.fulfill({contentType:"application/json",body}));
   const files=new Map([["fixture.json","{}"],["README.txt",readme],["fixture.bin",payload]]);
-  const serve=r=>r.fulfill({headers:{"access-control-allow-origin":"*"},
-    body:files.get(new URL(r.request().url()).pathname.split("/").at(-1))});
-  await page.route("https://raw.githubusercontent.com/6529-Collections/6529-ai/**/fixture.json",serve);
-  await page.route("https://ipfs.6529.io/ipfs/"+fixture.folder+"/**",serve);
+  const serve=async r=>{
+    await hold;
+    return r.fulfill({headers:{"access-control-allow-origin":"*"},
+      body:files.get(new URL(r.request().url()).pathname.split("/").at(-1))});
+  };
+  await context.route("https://raw.githubusercontent.com/6529-Collections/6529-ai/**/fixture.json",serve);
+  await context.route("https://ipfs.6529.io/ipfs/"+fixture.folder+"/**",serve);
+}
+
+test("bundled host verifies an offline fixture and waits for peers without claiming to share",async({page,context,baseURL})=>{
+  await serveOffline(context,baseURL);
   await page.goto("/#host");
   await expect(page.locator("#selectionTitle")).toContainText("Offline fixture");
+  await page.locator("#inlineHost").check();
   await page.locator("#startHost").click();
   await expect(page.locator("#sessionTitle")).toHaveText("Waiting for peers");
   await expect(page.locator("#sessionDetail")).toContainText("0 of 3 IDs announced");
@@ -315,4 +331,88 @@ test("bundled host verifies an offline fixture and waits for peers without claim
   await expect(page.locator("#sessionResult")).toContainText("cleared");
   expect(await page.evaluate(async()=>(await indexedDB.databases())
     .some(d=>d.name==="repo.ing.ipfs.session.v1"))).toBe(false);
+});
+
+test("closing the catalog during a download leaves the window in charge",async({page,context,baseURL})=>{
+  let release;
+  await serveOffline(context,baseURL,new Promise(resolve=>{ release=resolve; }));
+  await page.goto("/#host");
+  const [host]=await Promise.all([page.waitForEvent("popup"),page.locator("#startHost").click()]);
+  await expect(page.locator("#sessionInfo")).toContainText("You can close");
+  await expect(host.locator("#windowModel")).toHaveText("Offline fixture");
+  expect(host.url()).toBe(baseURL+"/host-window.html");
+  await page.close();
+  release();
+  await expect(host.locator("#sessionTitle")).toHaveText("Waiting for peers");
+  await expect(host.locator("#sessionDetail")).toContainText("0 of 3 IDs announced");
+  expect(await host.evaluate(()=>window.opener===null)).toBe(true);
+  const other=await context.newPage();
+  await other.goto(baseURL+"/#host");
+  await other.locator("#inlineHost").check();
+  await other.locator("#startHost").click();
+  await expect(other.locator("#sessionResult")).toContainText("Another tab");
+  await expect(host.locator("#sessionPanel")).toBeVisible();
+  await host.locator("#stopHost").click();
+  await expect(host.locator("#sessionResult")).toContainText("cleared");
+  expect(await other.evaluate(async()=>(await indexedDB.databases())
+    .some(d=>d.name==="repo.ing.ipfs.session.v1"))).toBe(false);
+  await host.locator("#closeWindow").click();
+  await expect.poll(()=>host.isClosed()).toBe(true);
+});
+
+test("opening the host by URL or reloading it cannot start or restore a session",async({page,context,baseURL})=>{
+  await page.goto("/host-window.html?start=true#host");
+  await expect(page.locator("#sessionResult")).toContainText("No active session");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await serveOffline(context,baseURL);
+  await page.goto("/#host");
+  const [host]=await Promise.all([page.waitForEvent("popup"),page.locator("#startHost").click()]);
+  await expect(host.locator("#sessionTitle")).toHaveText("Waiting for peers");
+  await host.reload();
+  await expect(host.locator("#sessionResult")).toContainText("No active session");
+  await expect(host.locator("iframe")).toHaveCount(0);
+  await expect(page.locator("#sessionResult")).toContainText("Sharing ended");
+  await expect(page.locator("#startHost")).toBeEnabled();
+});
+
+test("a blocked popup leaves downloading off and offers inline hosting",async({page,context,baseURL})=>{
+  await serveOffline(context,baseURL);
+  await page.addInitScript(()=>{ window.open=()=>null; });
+  await page.goto("/#host");
+  await page.locator("#startHost").click();
+  await expect(page.locator("#sessionResult")).toContainText("Host window blocked");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await page.locator("#inlineHost").check();
+  await page.locator("#startHost").click();
+  await expect(page.locator("#sessionTitle")).toHaveText("Waiting for peers");
+  await page.locator("#stopHost").click();
+  await expect(page.locator("#sessionResult")).toContainText("cleared");
+});
+
+test("IPFS app exports an import list with one CID per line and no duplicates",async({page,context})=>{
+  await page.goto("/#host");
+  // Read just the in-memory list. No disk download or local node access.
+  await page.evaluate(()=>{
+    const makeURL=URL.createObjectURL.bind(URL);
+    URL.createObjectURL=blob=>{
+      window.list=blob.text();
+      return makeURL(blob);
+    };
+    document.addEventListener("click",e=>{
+      if (e.target.download) {
+        window.listName=e.target.download;
+        e.preventDefault();
+      }
+    },true);
+  });
+  await page.locator("#appHost").check();
+  await page.locator("#allPublic").click();
+  await expect(page.locator("#pinCount")).toHaveText("472 items");
+  await expect(page.locator("#startHost")).toHaveText("Download IPFS list");
+  await page.locator("#startHost").click();
+  expect(await page.evaluate(()=>window.listName)).toBe("repo-ing-ipfs.txt");
+  const list=(await page.evaluate(()=>window.list)).split("\n");
+  expect(list.sort()).toEqual([...new Set(available.flatMap(e=>[e.folder,e.manifest]))].sort());
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(context.pages()).toHaveLength(1);
 });

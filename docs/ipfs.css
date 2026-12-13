@@ -350,3 +350,36 @@ body:has(#hosting:not([hidden])) #sessionNotice{display:none}
  #selectionDetails{margin:6px 0 12px}
  #sessionNotice{font-size:12px}
 }
+
+#hostModes{margin:18px 0 0;padding:0;border:0;min-width:0}
+#hostModes legend{padding:0;font-weight:600;font-size:14px;margin:0 0 10px}
+#hostModes div{display:grid;grid-template-columns:1.24fr 1fr 1fr;align-items:center;gap:3px;border:1px solid var(--line);background:var(--bg);padding:4px;border-radius:11px}
+#hostModes label{position:relative;cursor:pointer}
+#hostModes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#hostModes span{display:block;font-size:13px;text-align:center;border-radius:7px;padding:8px 2px;font-weight:550;white-space:nowrap;color:var(--muted)}
+#hostModes input:hover+span{color:var(--fg)}
+#hostModes input:checked+span{background:var(--tint);color:var(--green);box-shadow:inset 0 0 0 1px var(--ring)}
+#hostModes input:focus-visible+span{outline:2px solid var(--green)}
+#modeInfo,#appGuide{font-size:13px;line-height:1.5;margin-top:12px}
+#setupHost #shareWarning{margin:7px 0 12px;padding:0;border:0}
+#appGuide{padding:14px;border-radius:10px;background:var(--raised);color:var(--muted)}
+#appGuide h3{color:var(--fg);font-size:14px}
+#appGuide ol{padding-left:18px}
+#appGuide li+li{margin-top:8px}
+#appGuide b{color:var(--fg);font-weight:550}
+#showWindow,#backToHost{margin-top:15px;color:var(--green);font-size:14px}
+#showWindow svg{width:15px}
+.hostWindow main{width:min(100%,490px);margin:auto;padding:24px}
+.windowTop,.windowSelection{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.windowTop>span,.windowSelection span{font-size:13px;color:var(--muted);white-space:nowrap}
+.windowSelection{margin-bottom:20px}
+.windowSelection strong{font-size:16px;overflow-wrap:anywhere;max-height:5.8em;overflow:auto}
+.hostWindow #sessionPanel,.hostWindow #sessionResult{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:22px}
+.hostWindow #sessionInfo{padding-top:13px;border-top:1px solid var(--line)}
+.hostWindow #closeWindow{margin-top:16px;width:100%}
+.hostWindow .sessionState span{flex-shrink:0}
+@media(max-width:360px){
+ #hostModes span{font-size:12px}
+ .hostWindow main{padding:16px}
+ .hostWindow #sessionPanel{padding:15px}
+}

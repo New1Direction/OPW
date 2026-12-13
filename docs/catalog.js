@@ -1,5 +1,5 @@
 import { $, icon, icons, el, link, button, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
-import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=4";
+import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=5";
 
 icons(document);
 const storage = {

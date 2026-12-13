@@ -1,106 +1,71 @@
 import { $, el, link } from "./ui.js";
 import { amount } from "./archive.js";
+import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js";
 
-const db="repo.ing.ipfs.session.v1";
-const lock="repo.ing.ipfs.host";
-const isSupported=()=>window.isSecureContext && navigator.locks && window.indexedDB &&
-  navigator.storage?.estimate && window.RTCPeerConnection && window.AbortSignal?.any;
+const windowInfo="You can close this catalog tab. Keep the host window open and your device awake.";
+const tabInfo="Keep this tab open to share. Closing it ends the session.";
 
-function clearDatabase() {
+// The small window owns the network frame, storage lock and cancellation.
+// The catalog is only a remote control. Losing the port must never stop it.
+function separateSession(child,items,bytes,signal,report) {
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.deleteDatabase(db);
-    const fail=()=>reject(new Error("Could not clear temporary files. Close other hosting tabs and reload."));
-    req.onsuccess=()=>resolve();
-    req.onerror=req.onblocked=fail;
-  });
-}
-
-async function capacity(bytes) {
-  const {quota,usage}=await navigator.storage.estimate();
-  const free=Math.max(0,quota-usage);
-  // Quota is an estimate. Leave room for block indexes and incomplete writes.
-  if (!Number.isFinite(free) || bytes*1.1+32*1024*1024>free) {
-    throw new Error("Not enough browser storage. "+(Number.isFinite(free)?amount(free)+" available. ":"")+
-      "Choose fewer folders or use the Kubo option.");
-  }
-}
-
-function describe(event,bytes) {
-  let title,detail;
-  const {phase}=event;
-  $("downloadBar").hidden=phase!=="download";
-  if (phase==="download") {
-    $("downloadBar").max=bytes;
-    $("downloadBar").value=event.bytes;
-    title="Downloading and checking files";
-    detail=amount(event.bytes)+" of "+amount(bytes)+" · "+event.label;
-  } else if (phase==="pinning") {
-    title="Files verified";
-    detail="Pinning the verified blocks in this browser.";
-  } else if (phase==="connecting") {
-    title="Connecting to IPFS";
-    detail="Looking for peers and a relay to accept incoming connections.";
-  } else if (phase==="network") {
-    const {peers,announced,relay,roots}=event;
-    title=!peers?"Waiting for peers":!relay?"Waiting for a relay":!announced?"Announcing files":"Sharing on IPFS";
-    detail=peers+" connected peer"+(peers===1?"":"s")+" · "+announced+" of "+roots+" IDs announced. "+
-      (announced?"Downloads depend on network reachability.":"Files are verified locally. We’ll keep trying to announce them.");
-  } else {
-    title="Preparing this tab";
-    detail="Checking storage and loading the IPFS software.";
-  }
-  $("sessionPanel").classList.toggle("connected",phase==="network" && event.announced>0);
-  $("sessionTitle").textContent=title;
-  $("sessionDetail").textContent=detail;
-  $("sessionLink").textContent=title+" · View session";
-}
-
-// This document grants no external fetch or WebSocket access. Only create
-// the isolated network frame after a click. Its lifetime bounds all peer work.
-function session(items,bytes,signal) {
-  return new Promise((resolve,reject)=>{
-    const frame=document.createElement("iframe");
-    frame.hidden=true;
-    frame.title="IPFS browser session";
-    const {port1,port2}=new MessageChannel();
-    let done=false;
-    let timeout=setTimeout(()=>finish("The hosting software did not load. Refresh and try again."),30000);
+    let port,finished=false;
+    const url=new URL("host-window.html",location.href);
     function finish(error) {
-      if (done) return;
-      done=true;
-      clearTimeout(timeout);
+      if (finished) return;
+      finished=true;
+      clearTimeout(timer);
+      clearInterval(check);
+      window.removeEventListener("message",connect);
       signal.removeEventListener("abort",stop);
-      port1.close();
-      frame.remove();
+      port?.close();
       if (error) reject(new Error(error)); else resolve();
     }
-    function stop() {
-      clearTimeout(timeout);
-      port1.postMessage("stop");
-      timeout=setTimeout(()=>finish(),2500);
+    function gone() {
+      finish("Host window closed or reloaded. Sharing ended.");
+      cleanIdle().catch(()=>{});
     }
-    if (signal.aborted) return finish();
+    function stop() {
+      if (port) port.postMessage("stop");
+      else {
+        // The window has no selection yet. Do not send data after cancellation.
+        finish("Stopped before any files were requested.");
+        if (!child.closed) child.close();
+      }
+    }
+    function connect(event) {
+      if (event.origin!==url.origin || event.source!==child ||
+          event.data?.type!=="repo.ing.host.ready" || port || finished) return;
+      try {
+        if (child.location.href!==url.href) return;
+        const {port1,port2}=new MessageChannel();
+        port=port1;
+        port.onmessage=({data})=>{
+          if (data.phase==="gone") return gone();
+          if (data.phase==="closed") return finish();
+          if (data.phase==="failed") return finish(data.message);
+          report(data);
+        };
+        child.postMessage({type:"repo.ing.host.start",items,bytes,
+          light:document.documentElement.classList.contains("light")},url.origin,[port2]);
+        clearTimeout(timer);
+        window.removeEventListener("message",connect);
+      } catch {
+        finish("Could not connect to the host window. Try again or choose This tab.");
+      }
+    }
+    const timer=setTimeout(()=>finish("The host window did not load. Try again or choose This tab."),20000);
+    const check=setInterval(()=>{ if (child.closed) gone(); },800);
+    window.addEventListener("message",connect);
     signal.addEventListener("abort",stop,{once:true});
-    port1.onmessage=({data})=>{
-      if (data.phase==="closed") return finish();
-      if (signal.aborted) return;
-      if (data.phase==="failed") return finish(data.message);
-      if (data.phase==="ready") clearTimeout(timeout);
-      describe(data,bytes);
-    };
-    frame.onload=()=>{
-      if (signal.aborted || done) return finish();
-      frame.contentWindow.postMessage({type:"opw-host",items},location.origin,[port2]);
-    };
-    frame.src="host-session.html";
-    document.body.append(frame);
   });
 }
 
-export function browserHost(entries) {
+export function browserHost(entries,exportList) {
   let running=null,selection=[],total=0;
   const result=$("sessionResult");
   const supported=isSupported();
+  const mode=()=>$("appHost").checked?"app":$("inlineHost").checked?"tab":"window";
   function message(text,bad=false) {
     result.hidden=!text;
     result.classList.toggle("problem",bad);
@@ -112,38 +77,54 @@ export function browserHost(entries) {
     $("sessionPanel").hidden=$("sessionNotice").hidden=!active;
     $("quickStop").disabled=$("stopHost").disabled=false;
     $("stopHost").textContent="Stop & clear files";
+    $("showWindow").hidden=!running?.child;
+  }
+  function stopping() {
+    $("quickStop").disabled=$("stopHost").disabled=true;
+    $("stopHost").textContent="Clearing files…";
   }
   function stop() {
     if (!running) return;
-    $("quickStop").disabled=$("stopHost").disabled=true;
-    $("stopHost").textContent="Clearing files…";
-    running.abort();
+    stopping();
+    running.control.abort();
   }
   $("stopHost").onclick=$("quickStop").onclick=stop;
-  window.addEventListener("pagehide",stop);
-  // A tab crash may have prevented deletion. Never touch a live session.
-  if (supported) {
-    navigator.locks.request(lock,{ifAvailable:true},async lease=>{
-      if (lease) await clearDatabase();
-    }).catch(()=>message("Browser storage is unavailable. Try a regular window or use Kubo.",true));
-  }
+  $("showWindow").onclick=()=>running?.child?.focus();
+  window.addEventListener("pagehide",()=>{ if (!running?.child) stop(); });
+  const cleanup=supported && cleanIdle().catch(()=>{
+    message("Browser storage is unavailable. Try a regular window or use your IPFS app.",true);
+  });
   $("startHost").onclick=async event=>{
     if (!event.isTrusted || running || $("startHost").disabled || !selection.length) return;
     if (top!==self) return message("Open this site in its own tab to host files.",true);
     const items=selection,bytes=total;
-    running=new AbortController();
-    const {signal}=running;
+    if (mode()==="app") {
+      exportList(items.filter(item=>item.selected));
+      return;
+    }
+    let child=null;
+    if (mode()==="window") {
+      // Open synchronously in this click. Never implicitly start a different mode.
+      try { child=window.open("host-window.html","_blank","popup,width=430,height=460,resizable=yes,scrollbars=yes"); }
+      catch { /* Some browser policies throw instead of returning null. */ }
+      if (!child) return message("Host window blocked. Allow pop-ups for this site or choose This tab.",true);
+    }
+    const control=new AbortController();
+    running={control,child};
     busy(true);
     describe({},bytes);
+    $("sessionInfo").textContent=child?"Keep this tab open until the host window is ready.":tabInfo;
+    const report=event=>{
+      if (event.phase==="stopping") return stopping();
+      if (event.phase==="owned" && child) $("sessionInfo").textContent=windowInfo;
+      describe(event,bytes);
+    };
     try {
-      await navigator.locks.request(lock,{ifAvailable:true},async lease=>{
-        if (!lease) throw new Error("Another tab is hosting. Stop that session before starting a new one.");
-        await clearDatabase();
-        await capacity(bytes);
-        if (signal.aborted) return;
-        try { await session(items,bytes,signal); }
-        finally { await clearDatabase(); }
-      });
+      if (child) await separateSession(child,items,bytes,control.signal,report);
+      else {
+        await cleanup;
+        if (!control.signal.aborted) await ownSession(items,bytes,control.signal,report);
+      }
       message("Stopped. Temporary hosting files cleared.");
     } catch (error) {
       message(error.message || "Hosting stopped. Check available browser storage and retry.",true);
@@ -158,8 +139,16 @@ export function browserHost(entries) {
     selection=entries.filter(item=>item.folder && folders.has(item.folder))
       .map(item=>({...item,selected:selected.has(item)}));
     total=bytes;
-    $("startLabel").textContent=bytes?"Start hosting · "+amount(bytes):"Select a model to host";
-    $("startHost").disabled=!valid || !supported;
+    const app=mode()==="app";
+    $("modeInfo").textContent=app?
+      "Already run an IPFS node? Import this list and pin the files to keep sharing after you quit your browser.":
+      mode()==="window"?"Close this tab once the host window is ready. Leave the host window open.":"Share here until you close this tab.";
+    $("startLabel").textContent=!bytes?"Select a model to host":app?"Download IPFS list":"Start hosting · "+amount(bytes);
+    $("startHost").disabled=!valid || (!app && !supported);
+    $("appGuide").hidden=!app;
+    $("shareWarning").textContent=app?
+      "The list contains IDs only. Pinning downloads the files and uses upload bandwidth. Your IP address and IDs may be public.":
+      "Hosting downloads files and uses storage and upload bandwidth. Your IP address and content IDs may be public.";
     $("selectionTitle").textContent=(selected.size===1?[...selected][0].title:selected.size+" builds")+
       " · Files and licenses";
     $("selectionDetails").hidden=!selected.size;
@@ -168,7 +157,7 @@ export function browserHost(entries) {
       return el("p","",link(e.url,e.name)," · ",license,e.selected?"":" · Included in shared folder");
     }));
     message("");
-    if (!supported) message("This browser lacks a required hosting feature. Try a current desktop browser or use Kubo.",true);
+    if (!app && !supported) message("This browser lacks a required hosting feature. Try a current desktop browser or use Kubo.",true);
     // Conditional builds can share a folder. Require an authorized entry
     // covering every file before staging any part of that folder.
     for (const folder of folders) {
@@ -176,7 +165,7 @@ export function browserHost(entries) {
       const sizes=new Map(siblings.flatMap(e=>e.files.map(f=>[f.path,f.bytes])));
       if ([...sizes.values()].reduce((a,b)=>a+b,0)!==siblings[0].folderBytes) {
         $("startHost").disabled=true;
-        message("This shared folder includes other builds. Review their licenses and enter their IDs before using browser hosting.",true);
+        message("This shared folder includes other builds. Review their licenses and enter their IDs before hosting.",true);
         break;
       }
     }

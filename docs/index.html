@@ -13,8 +13,8 @@
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="catalog.css?v=2">
-<link rel="stylesheet" href="ipfs.css?v=4">
-<script type="module" src="catalog.js?v=4"></script>
+<link rel="stylesheet" href="ipfs.css?v=5">
+<script type="module" src="catalog.js?v=5"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -123,7 +123,7 @@
   <div class="hero">
    <div class="intro">
     <h1 id="hostTitle">Keep models <span>online.</span></h1>
-    <p>Share open weights over IPFS from this tab. No install, terminal or GPU needed.</p>
+    <p>Share open weights over IPFS in a small window. No install, terminal or GPU needed.</p>
    </div>
    <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
   </div>
@@ -148,12 +148,30 @@
      <p id="hostStatus"></p>
     </div>
     <div id="setupHost">
-     <p class="hint" id="shareWarning">Your browser downloads these files and shares them while this tab stays open. This uses disk space and upload bandwidth. Your IP address and content IDs may be public.</p>
+     <fieldset id="hostModes">
+      <legend>How to host</legend>
+      <div>
+       <label><input id="windowHost" name="hostMode" value="window" type="radio" checked><span>Host window</span></label>
+       <label><input id="inlineHost" name="hostMode" value="tab" type="radio"><span>This tab</span></label>
+       <label><input id="appHost" name="hostMode" value="app" type="radio"><span>IPFS app</span></label>
+      </div>
+     </fieldset>
+     <p id="modeInfo" aria-live="polite"></p>
+     <p id="shareWarning" class="hint"></p>
      <details id="selectionDetails">
       <summary id="selectionTitle"></summary>
       <div id="selectionSources"></div>
      </details>
-     <button id="startHost" type="button" class="download" aria-describedby="shareWarning"><i data-icon="drive"></i><span id="startLabel">Start hosting</span></button>
+     <button id="startHost" type="button" class="download" aria-describedby="modeInfo shareWarning"><i data-icon="drive"></i><span id="startLabel">Start hosting</span></button>
+     <div id="appGuide" hidden>
+      <h3>Use your existing IPFS node</h3>
+      <ol>
+       <li>In IPFS WebUI, go to <b>Files → Import → New folder</b>. Open the empty folder.</li>
+       <li>Choose <b>Import → Bulk import → Select file</b>. Select the list and click <b>Import</b>.</li>
+       <li>Check that <span id="pinCount"></span> appeared. Go back and open the folder’s <b>⋯ → Set pinning → Local node → Apply</b>.</li>
+      </ol>
+      <p>Wait for pinning to finish. Keep the node online to share. Treat the list as private if it includes restricted IDs.</p>
+     </div>
      <p id="sessionResult" role="status" hidden></p>
      <button id="review" type="button">Advanced · Kubo pin commands <i data-icon="arrow"></i></button>
     </div>
@@ -161,7 +179,8 @@
      <div class="sessionState"><span></span><h3 id="sessionTitle" role="status"></h3></div>
      <p id="sessionDetail"></p>
      <progress id="downloadBar" aria-label="Download progress"></progress>
-     <p id="sessionInfo">Keep this tab open to share. Closing it ends the session.</p>
+     <p id="sessionInfo" aria-live="polite"></p>
+     <button id="showWindow" type="button" hidden>Show host window <i data-icon="external"></i></button>
      <button id="stopHost" type="button">Stop &amp; clear files</button>
     </div>
    </aside>

@@ -16,15 +16,21 @@ The archive lists **297 registry entries** from [6529](https://6529.io/ai/models
 
 ### [Help host](https://new1direction.github.io/OPW/#host)
 
-Click **Start hosting** to share the default 26 MB folder, or select other builds first. Use a current desktop browser and leave this tab open. No installation, terminal, GPU or account is needed. Review each license and its redistribution terms, including sibling builds in shared folders. Presets fill the selected budget with public models. Changing the GB field preserves your selection.
+Click **Start hosting** to share the default 26 MB folder, or select other builds first. With **Host window** selected, wait for the message that you can close the catalog tab. The small window now owns the download, storage and IPFS connection. You can minimize it. Leave that window open and your device awake. No installation, terminal, GPU or account is needed.
 
-Your browser fetches manifests from GitHub and files from IPFS gateways. It checks byte counts, SHA-256 hashes and IPFS content IDs, then pins the verified data in temporary browser storage and starts a Helia node. It never executes model code. Gateways can see requests. Hosting uses disk space and upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/).
+If a pop-up is blocked, allow it for this site or choose **This tab**. That option ends when you close the catalog tab. The site never switches modes or starts a download automatically. Opening the host window directly or restoring it after a restart leaves it idle.
 
-**Sharing on IPFS** means the node has a relay address and has sent at least one provider announcement. Peer discovery, relay availability and downloads depend on network conditions. A browser can suspend a background tab. **Stop & clear files** ends the session and removes the temporary copy. Closing the tab ends sharing. If cleanup is interrupted, the next visit tries to clear leftover blocks.
+Review each license and its redistribution terms, including sibling builds in shared folders. Presets fill the selected budget with public models. Changing the GB field preserves your selection.
 
-For continuous hosting, use **Advanced · Kubo pin commands** on a node that stays online. All public entries need about **5.88 TB** before overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage depends on block sharing and IPFS settings.
+In either browser mode, the browser fetches manifests from GitHub and files from IPFS gateways. It checks byte counts, SHA-256 hashes and IPFS content IDs, then pins the verified data in temporary browser storage and starts a Helia node. It never executes model code. Gateways can see requests. Hosting uses disk space and upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/).
 
-To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test transfers synthetic blocks over loopback.
+**Sharing on IPFS** means the node has a relay address and has sent at least one provider announcement. Peer discovery, relay availability and downloads depend on network conditions. Browsers can pause background windows. **Stop & clear files** ends the session and removes the temporary copy. Closing or reloading the window or tab that runs the node ends sharing. If cleanup is interrupted, the next visit tries to clear leftover blocks.
+
+**To keep hosting with the browser closed**, use an existing IPFS node. Select **IPFS app → Download IPFS list**. The text file contains one content ID per line, deduplicated across all selected folders and manifests. Keep the list private if it includes restricted IDs. In a [WebUI with bulk import](https://github.com/ipfs/ipfs-webui/blob/main/src/files/modals/bulk-import-modal/bulk-import-modal.tsx), import the list into a new empty folder, check the item count, then explicitly pin that folder to the local node. Wait for pinning to finish and keep the node running. The site never contacts your node or verifies its pins.
+
+**Advanced · Kubo pin commands** is also available for people running the command-line client. All public entries need about **5.88 TB** before overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage depends on block sharing and IPFS settings.
+
+To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test closes the catalog before retrieving synthetic blocks from the host window over loopback.
 
 ```sh
 cd browser-host

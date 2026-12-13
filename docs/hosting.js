@@ -1,6 +1,6 @@
 import { $, icon, el, link, show, copyLine } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
-import { browserHost } from "./tab-host.js";
+import { browserHost } from "./tab-host.js?v=5";
 
 // Pinning a folder also pins files from sibling variants. Charge each CID once.
 function plan(items) {
@@ -13,7 +13,7 @@ function plan(items) {
 }
 
 export function buildPlanner(entries,open,authorize) {
-  const browser=browserHost(entries);
+  const browser=browserHost(entries,exportList);
   const budgets=[1,10,100,1000,6000];
   const selected=new Set();
   const rows=new Map();
@@ -30,7 +30,8 @@ export function buildPlanner(entries,open,authorize) {
   }
   function refresh() {
     const budget=$("customGB").valueAsNumber*1e9;
-    const {used}=plan(selected),left=budget-used;
+    const {used,pins}=plan(selected),left=budget-used;
+    $("pinCount").textContent=pins.size+" items";
     const valid=Number.isFinite(budget) && $("customGB").validity.valid;
     for (const b of $("budgets").children) b.setAttribute("aria-pressed",valid && Number(b.value)*1e9===budget);
     $("usage").classList.toggle("over",!valid || left<0);
@@ -107,6 +108,7 @@ export function buildPlanner(entries,open,authorize) {
   }
   $("hostQuery").oninput=updateList;
   $("hostFilter").onchange=updateList;
+  $("hostModes").onchange=refresh;
   $("customGB").oninput=refresh;
   for (const gb of budgets) {
     const b=el("button","",gb>=1000?(gb/1000)+" TB":gb+" GB");
@@ -132,6 +134,20 @@ export function buildPlanner(entries,open,authorize) {
   selected.add(sorted.find(e=>!e.conditional));
   updateSelection();
   return {choose,unlock(item){fillRow(item,rows.get(item));updateSelection();}};
+}
+
+// WebUI bulk import accepts one CID per line. Never send reviewed IDs to
+// a remote pinning service or attempt to access a local node from this site.
+function exportList(items) {
+  const {pins}=plan(items);
+  const url=URL.createObjectURL(new Blob([[...pins.keys()].join("\n")],{type:"text/plain;charset=utf-8"}));
+  const download=el("a");
+  download.href=url;
+  download.download="repo-ing-ipfs.txt";
+  document.body.append(download);
+  download.click();
+  download.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
 function review(items) {
