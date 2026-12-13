@@ -7,14 +7,14 @@
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Browse open model weights from Google, Qwen, OpenAI, Mistral AI and more. Download GGUF files from Hugging Face or IPFS and help host open weights.">
 <meta property="og:title" content="Open weights · repo.ing">
-<meta property="og:description" content="Find a model. Download one GGUF file. Run it on your hardware.">
+<meta property="og:description" content="Browse 297 model builds on IPFS. Download weights and help host open models.">
 <meta property="og:type" content="website">
 <title>Open weights · repo.ing</title>
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="catalog.css?v=2">
-<link rel="stylesheet" href="ipfs.css">
-<script type="module" src="catalog.js?v=2"></script>
+<link rel="stylesheet" href="ipfs.css?v=3">
+<script type="module" src="catalog.js?v=3"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -24,6 +24,7 @@
   <nav aria-label="Library">
    <button id="all" aria-pressed="true" type="button">Models</button>
    <button id="saved" aria-pressed="false" type="button"><i data-icon="bookmark"></i>Saved<span id="savedCount" hidden></span></button>
+   <a href="#ipfs" id="archiveNav"><i data-icon="cube"></i>IPFS</a>
    <a href="#host" id="helpHost"><i data-icon="drive"></i>Help host</a>
   </nav>
   <div class="links">
@@ -38,7 +39,7 @@
  <div class="hero">
   <div class="intro">
    <h1>Open <span>weights.</span></h1>
-   <p>Download GGUF files from Hugging Face or IPFS. No sign-in required.</p>
+   <p>Get a single GGUF file or explore the <a href="#ipfs">297 entries on IPFS <i data-icon="arrow"></i></a></p>
    <div class="search">
     <i data-icon="search"></i>
     <input type="search" id="query" aria-label="Search by model or publisher" placeholder="Search by model or publisher" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="120">
@@ -56,7 +57,7 @@
     <button type="button" aria-pressed="false" data-kind="Reasoning"><i data-icon="brain"></i>Reasoning</button>
     <button type="button" aria-pressed="false" data-kind="Code"><i data-icon="code"></i>Code</button>
     <button type="button" aria-pressed="false" data-kind="General"><i data-icon="layers"></i>General</button>
-    <button type="button" id="ipfsFilter" aria-pressed="false" data-kind="IPFS" hidden><i data-icon="cube"></i>IPFS</button>
+    <button type="button" id="ipfsFilter"><i data-icon="cube"></i>IPFS <span class="archiveTotal">297</span></button>
    </div>
    <div class="tools">
     <label class="select">
@@ -86,6 +87,34 @@
   <aside id="empty" hidden><i data-icon="search"></i><h2></h2><p></p><button type="button">Show all models</button></aside>
  </section>
  </div>
+ <section id="archive" aria-labelledby="archiveTitle" hidden>
+  <div class="hero">
+   <div class="intro">
+    <h1 id="archiveTitle">IPFS <span>archive.</span></h1>
+    <p>297 builds from <a href="https://6529.io/ai/models/pinned" target="_blank" rel="noopener noreferrer">6529 <i data-icon="external"></i></a> · 269 public · 28 require license review</p>
+    <div class="search">
+     <i data-icon="search"></i>
+     <input type="search" id="archiveQuery" aria-label="Search the IPFS archive" placeholder="Search models, publishers or tasks" maxlength="150" autocomplete="off">
+     <button type="button" id="clearArchive" aria-label="Clear archive search" hidden><i data-icon="close"></i></button>
+    </div>
+   </div>
+   <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
+  </div>
+  <p id="archiveError" role="status">Loading the IPFS archive…</p>
+  <div id="archiveData" hidden>
+   <div class="bar">
+    <div id="formats" role="group" aria-label="Model format"></div>
+    <div class="tools">
+     <select id="access" aria-label="Access"><option value="">All access</option><option value="public">Public</option><option value="conditional">License review</option></select>
+     <select id="task" aria-label="Filter by output"><option value="">All outputs</option></select>
+     <select id="order" aria-label="Archive sort"><option value="featured">Featured</option><option value="asc">Smallest first</option><option value="desc">Largest first</option><option value="name">Name A–Z</option></select>
+    </div>
+   </div>
+   <div class="archiveSummary"><span id="archiveCount" role="status"></span><button id="resetArchive" hidden>Clear filters</button></div>
+   <div id="entries"></div>
+   <div id="pages"><button id="previous">← Previous</button><span id="pageCount"></span><button id="next">Next →</button></div>
+  </div>
+ </section>
  <section id="hosting" aria-labelledby="hostTitle" hidden>
   <div class="hero">
    <div class="intro">
@@ -97,17 +126,22 @@
   <div id="planner" hidden>
    <section aria-labelledby="choose">
     <div class="hostHeading"><h2 id="choose">Choose models</h2><button id="clearBundles" type="button">Clear selection</button></div>
-    <div id="bundles"></div>
+    <div class="hostControls">
+     <div class="search"><i data-icon="search"></i><input type="search" id="hostQuery" aria-label="Search models to host" placeholder="Search 297 builds" autocomplete="off" maxlength="150"></div>
+     <select id="hostFilter" aria-label="Hosting filter"><option value="">All entries</option><option value="selected">Selected</option><option value="public">Public</option><option value="conditional">License review</option></select>
+    </div>
+    <div id="bundles"></div><p id="hostEmpty" hidden>No matches. Try another name or filter.</p>
    </section>
    <aside aria-labelledby="capacity">
     <h2 id="capacity">Storage budget</h2>
     <div id="budgets" role="group" aria-label="Select the smallest bundles that fit"></div>
+    <div class="budgetOptions"><label>Budget in GB <input id="customGB" type="number" min="1" max="1000000" step="1" inputmode="numeric"></label><button type="button" id="allPublic">Select all 269 public</button></div>
     <div id="usage" aria-live="polite">
      <div><strong id="used"></strong> <span id="limit"></span></div>
      <progress id="bar" aria-label="Storage used"></progress>
      <p id="hostStatus"></p>
     </div>
-    <p class="hint">Choose a budget to select the smallest bundles that fit. Sizes include licenses and manifests. Leave extra space for IPFS overhead.</p>
+    <p class="hint">Presets fill your budget with the smallest public folders. Edit the GB limit to keep your selection. Shared folders count once. Allow extra space for IPFS overhead.</p>
     <button id="review" type="button" class="download">Review pin commands <i data-icon="arrow"></i></button>
     <small>Nothing downloads until you run the commands.</small>
    </aside>
@@ -131,6 +165,7 @@
 <template id="guideBody">
  <div class="intro-icon"><i data-icon="book"></i></div>
  <h2 id="modalTitle">How to run a model</h2>
+ <p>For IPFS builds, check the listed engine and download every required part. Keep license and notice files. Review any custom code before running it.</p>
  <p>GGUF packages model weights and configuration in a single file. You need a compatible app to use it.</p>
  <ol>
   <li><b>Choose a file</b><p>Start with the suggested version. Q4 uses roughly four bits per weight, while Q8 keeps more precision and usually needs more memory. File size is disk space. Allow additional memory for the app and your conversation.</p></li>
@@ -138,7 +173,7 @@
   <li><b>Open it locally</b><p>Use an up-to-date GGUF runtime that supports the model. With <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener noreferrer">llama.cpp</a> installed, open a terminal in your downloads folder and replace the example filename below.</p>
   <code>llama-cli -m "model.gguf"</code></li>
  </ol>
- <p>These files are for text generation. A model may need additional components for images or audio.</p>
+ <p>A model may need additional components for images or audio.</p>
 </template>
 </body>
 </html>

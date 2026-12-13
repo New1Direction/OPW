@@ -1,0 +1,149 @@
+import { $, icon, el, link, show, copyLine } from "./ui.js";
+import { amount, format, mark, matcher } from "./archive.js";
+
+// Pinning a folder also pins files from sibling variants. Charge each CID once.
+function plan(items) {
+  const pins=new Map();
+  for (const item of items) {
+    pins.set(item.folder,item.folderBytes);
+    pins.set(item.manifest,item.manifestBytes);
+  }
+  return {pins,used:Array.from(pins.values()).reduce((a,b)=>a+b,0)};
+}
+
+export function buildPlanner(entries,open,authorize) {
+  const budgets=[1,10,100,1000,6000];
+  const selected=new Set();
+  const rows=new Map();
+  const sorted=entries.slice().sort((a,b)=>a.folderBytes-b.folderBytes || a.name.localeCompare(b.name));
+  function updateList() {
+    const matches=matcher($("hostQuery").value),filter=$("hostFilter").value;
+    let count=0;
+    for (const [item,row] of rows) {
+      const match=!filter || (filter==="selected"?selected.has(item):(filter==="conditional")===item.conditional);
+      row.hidden=!match || !matches(item);
+      if (!row.hidden) count++;
+    }
+    $("hostEmpty").hidden=count>0;
+  }
+  function refresh() {
+    const budget=$("customGB").valueAsNumber*1e9;
+    const {used}=plan(selected),left=budget-used;
+    const valid=Number.isFinite(budget) && $("customGB").validity.valid;
+    for (const b of $("budgets").children) b.setAttribute("aria-pressed",valid && Number(b.value)*1e9===budget);
+    $("usage").classList.toggle("over",!valid || left<0);
+    $("used").textContent=amount(used);
+    $("limit").textContent=valid?"of "+amount(budget):"";
+    $("bar").max=valid?budget:1;
+    $("bar").value=valid?Math.min(budget,used):0;
+    $("hostStatus").textContent=selected.size+(selected.size===1?" entry":" entries")+" selected · "+
+      (valid?amount(Math.abs(left))+(left<0?" over budget":" left"):"Enter a whole GB limit");
+    $("review").disabled=!valid || !used || left<0;
+    $("clearBundles").disabled=!used;
+    updateList();
+  }
+  function updateSelection() {
+    for (const [item,row] of rows) {
+      const input=row.querySelector("input");
+      if (input) input.checked=selected.has(item);
+    }
+    refresh();
+  }
+  function fit(gb) {
+    selected.clear();
+    $("customGB").value=gb;
+    const seen=new Set();
+    let remaining=gb*1e9;
+    for (const item of sorted) {
+      if (item.conditional) continue;
+      const needed=(seen.has(item.folder)?0:item.folderBytes)+item.manifestBytes;
+      if (needed>remaining) continue;
+      selected.add(item);
+      seen.add(item.folder);
+      remaining-=needed;
+    }
+    updateSelection();
+  }
+  function choose(item) {
+    selected.clear();
+    selected.add(item);
+    $("customGB").value=Math.ceil((item.folderBytes+item.manifestBytes)/1e9);
+    $("hostQuery").value="";
+    $("hostFilter").value="selected";
+    updateSelection();
+  }
+  function fillRow(item,row) {
+    const name=el("span","bundleName",item.title,
+      el("small","",format(item)+(item.folderBytes>item.size?" · Shared folder":"")));
+    const size=el("span","bundleSize",amount(item.folderBytes+item.manifestBytes));
+    if (item.folder) {
+      const input=el("input");
+      input.type="checkbox";
+      input.onchange=()=>{
+        if (input.checked) selected.add(item); else selected.delete(item);
+        refresh();
+      };
+      const info=el("button","rowInfo",icon("cube"));
+      info.title="View files and license for "+item.name;
+      info.setAttribute("aria-label",info.title);
+      info.onclick=()=>open(item);
+      row.replaceChildren(el("label","",input,mark(item),name,size),info);
+    } else {
+      const review=el("button","requestPair",icon("book"),name,el("span","bundleSize","Review"));
+      review.onclick=()=>authorize(item,()=>{choose(item);$("modal").close();window.scrollTo(0,0);});
+      row.replaceChildren(review);
+    }
+  }
+  for (const item of sorted) {
+    const row=el("div","bundle");
+    row.dataset.name=item.name;
+    rows.set(item,row);
+    fillRow(item,row);
+    $("bundles").append(row);
+  }
+  $("hostQuery").oninput=updateList;
+  $("hostFilter").onchange=updateList;
+  $("customGB").oninput=refresh;
+  for (const gb of budgets) {
+    const b=el("button","",gb>=1000?(gb/1000)+" TB":gb+" GB");
+    b.value=gb;
+    b.onclick=()=>fit(gb);
+    $("budgets").append(b);
+  }
+  $("allPublic").onclick=()=>{
+    $("hostQuery").value="";
+    $("hostFilter").value="selected";
+    fit(6000);
+  };
+  $("clearBundles").onclick=()=>{
+    selected.clear();
+    if ($("hostFilter").value==="selected") $("hostFilter").value="";
+    updateSelection();
+  };
+  $("review").onclick=()=>{
+    if (!$("review").disabled) review([...selected]);
+  };
+  fit(1);
+  return {choose,unlock(item){fillRow(item,rows.get(item));updateSelection();}};
+}
+
+function review(items) {
+  const {pins,used}=plan(items);
+  const title=el("h2","","Review pin commands");
+  title.id="modalTitle";
+  const sources=el("details","sources",el("summary","","Review sources and licenses ("+items.length+")"));
+  for (const item of items) {
+    const license=item.licenseUrl?link(item.licenseUrl,item.license):item.license;
+    sources.append(el("div","",link(item.url,item.name)," · ",license));
+  }
+  const commands=Array.from(pins.keys(),cid=>"ipfs pin add "+cid).join("\n");
+  const output=copyLine("pin commands",commands);
+  output.classList.add("pinCommands");
+  output.querySelector("button").append("Copy commands");
+  show(title,
+    el("p","",amount(used)+" before overhead · "+pins.size+" pins. Each shared folder downloads once, including any other builds in it. Each build also has a separate manifest."),
+    el("p","note","Hosting uses upload bandwidth. Your IP address, peer ID and shared content IDs can be ",
+      link("https://docs.ipfs.tech/concepts/privacy-and-encryption/","publicly visible"),"."),
+    el("p","note",link("https://docs.ipfs.tech/install/command-line/","Set up Kubo")," and start the IPFS daemon. Check the license and keep required notices. Run the commands in a second terminal. Leave the daemon running to share."),
+    sources,output,el("p","note","Availability depends on peers. ",link("https://docs.ipfs.tech/reference/kubo/cli/#ipfs-pin-ls","Check your pins")));
+}

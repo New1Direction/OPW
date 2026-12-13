@@ -1,5 +1,5 @@
 import { $, icon, icons, el, link, button, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
-import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js";
+import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=3";
 
 icons(document);
 const storage = {
@@ -37,7 +37,7 @@ $("theme").onclick=()=>{
 
 function eligible(model) {
   const max=Number($("size").value);
-  return model.files.filter(f=>(!max || f.bytes<=max*1e9) && (kind!=="IPFS" || mirrorFor(f)));
+  return model.files.filter(f=>(!max || f.bytes<=max*1e9));
 }
 function choice(model) {
   const options=eligible(model);
@@ -56,7 +56,6 @@ function downloads(model,file,options,change) {
     select.onchange=()=>change(options.find(f=>f.name===select.value));
     selector=el("label","select precision",select,el("span","",file.quant),icon("down"));
   }
-  if (kind==="IPFS") return el("div","actions",selector,ipfsButton(file,true));
   const download=el("a","download",icon("download"),"Download",el("span","filesize",fileSize(file.bytes)));
   download.href=fileURL(model,file);
   download.referrerPolicy="no-referrer";
@@ -95,7 +94,7 @@ function card(model) {
   save.classList.add("save");
   save.setAttribute("aria-pressed",saved.has(model.id));
   const tags=el("div","tags",el("span","",model.params),el("span","",model.kind),el("span","",model.license));
-  if (kind!=="IPFS" && mirrorFor(file)) tags.append(ipfsButton(file));
+  if (mirrorFor(file)) tags.append(ipfsButton(file,model));
   const controls=downloads(model,file,eligible(model),f=>{
     selections.set(model.id,f.name);
     render();
@@ -110,7 +109,7 @@ function render() {
   const pool=models.filter(m=>!onlySaved || saved.has(m.id));
   const filtered=pool.filter(m=>{
     const terms=[m.name,m.publisher,m.repo,m.kind,m.params,m.license,m.summary].join(" ").toLowerCase();
-    return (!kind || kind==="IPFS" || m.kind===kind) && q.every(word=>terms.includes(word)) && eligible(m).length;
+    return (!kind || m.kind===kind) && q.every(word=>terms.includes(word)) && eligible(m).length;
   });
   if (order==="name") filtered.sort((a,b)=>a.name.localeCompare(b.name));
   if (order==="asc" || order==="desc") filtered.sort((a,b)=>(choice(a).bytes-choice(b).bytes)*(order==="asc"?1:-1));
@@ -121,9 +120,9 @@ function render() {
   $("active").hidden=!filtered.length || !(q.length || $("size").value!=="0" || kind);
   $("clear").hidden=!$("query").value;
   document.querySelector("kbd").hidden=!$("clear").hidden;
-  $("all").setAttribute("aria-pressed",!onlySaved && $("hosting").hidden);
-  $("saved").setAttribute("aria-pressed",onlySaved && $("hosting").hidden);
-  for (const b of $("kinds").children) b.setAttribute("aria-pressed",b.dataset.kind===kind);
+  $("all").setAttribute("aria-pressed",!onlySaved && !$("library").hidden);
+  $("saved").setAttribute("aria-pressed",onlySaved && !$("library").hidden);
+  for (const b of $("kinds").querySelectorAll("[data-kind]")) b.setAttribute("aria-pressed",b.dataset.kind===kind);
   for (const id of ["grid","list"]) $(id).setAttribute("aria-pressed",view===id);
   for (const id of ["sort","size"]) $(id).nextElementSibling.textContent=$(id).selectedOptions[0].text;
   $("cards").className=view==="list"?"list":"grid";
@@ -134,41 +133,41 @@ function render() {
   if (!filtered.length) {
     const noSaved=onlySaved && !pool.length;
     empty.querySelector("h2").textContent=noSaved?"No saved models yet":"No matching models";
-    const offline=kind==="IPFS" && $("ipfsFilter").hidden;
-    empty.querySelector("p").textContent=offline?"IPFS metadata is unavailable. Clear filters to use Hugging Face.":
-      noSaved?"Use a bookmark to save a model on this device.":"Try another name, category or file size.";
+    empty.querySelector("p").textContent=noSaved?"Use a bookmark to save a model on this device.":"Try another name, category or file size.";
     empty.querySelector("button").textContent=noSaved?"Browse models":"Clear filters";
   }
   updateSaved();
 }
 function route() {
-  const hosting=location.hash==="#host";
+  const hosting=location.hash==="#host",archive=location.hash==="#ipfs";
   $("modal").close();
   $("hosting").hidden=!hosting;
-  $("library").hidden=hosting;
+  $("library").hidden=hosting || archive;
+  $("archive").hidden=!archive;
   const skip=document.querySelector(".skip");
   skip.textContent=hosting?"Skip to bundles":"Skip to models";
   skip.onclick=event=>{
     event.preventDefault();
-    const target=hosting?$("hosting"):$("models");
+    const target=hosting?$("hosting"):archive?$("archive"):$("models");
     target.tabIndex=-1;
     target.focus();
     target.scrollIntoView();
   };
   if (hosting) $("helpHost").setAttribute("aria-current","page");
   else $("helpHost").removeAttribute("aria-current");
-  document.title=(hosting?"Help host":"Open weights")+" · repo.ing";
-  if (!hosting) kind=location.hash==="#ipfs"?"IPFS":"";
+  if (archive) $("archiveNav").setAttribute("aria-current","page");
+  else $("archiveNav").removeAttribute("aria-current");
+  document.title=(hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
   if (models.length) render();
   if (location.hash!=="#models") window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route);
 function reset(only=onlySaved) {
+  kind="";
   onlySaved=only;
   $("query").value="";
   $("size").value="0";
-  if (location.hash==="#host") history.pushState(null,"",location.pathname);
-  else if (location.hash==="#ipfs") history.replaceState(null,"",location.pathname);
+  if ($("library").hidden) history.pushState(null,"",location.pathname+location.search);
   route();
 }
 $("query").oninput=render;
@@ -178,17 +177,16 @@ $("empty").querySelector("button").onclick=()=>reset(onlySaved && saved.size>0);
 $("reset").onclick=()=>reset();
 $("all").onclick=()=>reset(false);
 $("saved").onclick=()=>reset(!onlySaved);
-for (const b of $("kinds").children) b.onclick=()=>{
+for (const b of $("kinds").querySelectorAll("[data-kind]")) b.onclick=()=>{
   kind=b.dataset.kind;
-  if (kind==="IPFS" || location.hash==="#ipfs") {
-    history.replaceState(null,"",kind==="IPFS"?"#ipfs":location.pathname);
-  }
   render();
 };
+$("ipfsFilter").onclick=()=>location.hash="ipfs";
 for (const id of ["grid","list"]) $(id).onclick=()=>{view=id;storage.write("view",id);render();};
 document.addEventListener("keydown",e=>{
-  if (e.key==="/" && !$("library").hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !$("modal").open && e.target!==$("query")) {
-    e.preventDefault(); $("query").focus();
+  if (e.key==="/" && !e.ctrlKey && !e.metaKey && !e.altKey && !$("modal").open && e.target.tagName!=="INPUT") {
+    e.preventDefault();
+    $(!$("library").hidden?"query":!$("archive").hidden?"archiveQuery":"hostQuery").focus();
   }
 });
 
@@ -203,7 +201,7 @@ function openDetails(m) {
   desc("Original model",link("https://huggingface.co/"+m.source,m.source));
   desc("GGUF source",link("https://huggingface.co/"+m.repo+"/tree/"+m.revision,uploader+(community?" · Community build":" · Publisher build")));
   desc("License",link(m.licenseUrl,m.license));
-  if (kind!=="IPFS" && mirrorFor(f)) desc("Also available",ipfsButton(f));
+  if (mirrorFor(f)) desc("Also available",ipfsButton(f,m));
   const controls=downloads(m,f,eligible(m),next=>{
     selections.set(m.id,next.name);
     render(); openDetails(m); $("modal").querySelector("select")?.focus({preventScroll:true});
@@ -235,16 +233,16 @@ async function load() {
     retry.onclick=load;
     $("cards").setAttribute("aria-busy","false");
     $("cards").replaceChildren(el("p","loadError","Couldn’t load the model library. ",retry));
-    $("hostError").textContent="Couldn’t load the model library. Refresh to retry.";
     return;
-  }
-  if (kind!=="IPFS") render();
-  try {
-    await prepareIPFS(models);
-  } catch {
-    $("hostError").textContent="IPFS metadata unavailable. Refresh to retry, or browse Models for direct downloads.";
   }
   render();
 }
 route();
 load();
+prepareIPFS().then(()=>{
+  if (models.length) render();
+}).catch(()=>{
+  for (const id of ["hostError","archiveError"]) {
+    $(id).textContent="IPFS metadata unavailable. Refresh to retry, or browse Models for direct downloads.";
+  }
+});

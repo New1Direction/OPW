@@ -8,13 +8,17 @@ Select a model name to see its original repository, GGUF uploader, license, pinn
 
 ### [Download via IPFS](https://new1direction.github.io/OPW/#ipfs)
 
-Use the **IPFS** filter to show only matching builds. **Get via IPFS** opens the file’s content ID, SHA-256 digest, public Filebase gateway download, and a command for [Kubo](https://docs.ipfs.tech/install/command-line/). The gateway sees your IP address and which file you request. If a large download stalls or hits a limit, use the Hugging Face link in the same dialog. Check the file’s SHA-256 before opening it.
+The archive lists **297 registry entries** from [6529](https://6529.io/ai/models/pinned), including different versions of the same model. Search by name, publisher or task, then filter by output, access or format. The [snapshot](docs/ipfs.json) contains 170 GGUF, 122 safetensors and 5 GGML builds. Five individual files also match the single-file library by filename, size and published SHA-256.
+
+**269 public entries** have direct IPFS options. Select **Get files** to choose an individual file and see its SHA-256. For split models, collect every required part. The Filebase gateway sees your IP address and requested file. A second gateway is offered for smaller files. Either gateway may rate-limit or time out. Use the [Kubo](https://docs.ipfs.tech/install/command-line/) commands for a single file or the full folder. A shared folder can contain multiple builds. Compare checksums before loading files, follow the original repository’s layout instructions and review any custom code. Registry inclusion does not imply runtime support.
+
+**28 entries require license review.** Select **Review** and find the exact build on 6529. Where 6529 offers access and you are eligible, review and accept the terms there. Paste its folder and manifest IDs back into the dialog. The site checks their combined hash against the registry locally and keeps the pair only in memory for this page session. That check establishes an ID match only. Eligibility and compliance are the user’s responsibility. Some licenses have territory restrictions.
 
 ### [Help host](https://new1direction.github.io/OPW/#host)
 
-Choose a storage budget or select models individually. Review each license, manifest and pair of pin commands before running them on your own IPFS node. The site never runs the commands. Pinning downloads the whole folder, including notices and supporting files, plus the manifest. Allow extra space for IPFS overhead. Leave your node online to serve other people. This uses upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/). No GPU is required.
+Presets fill a storage budget with public builds. Use the GB field to change the budget without changing your choices. Search or filter the list to pick individual builds. Review licenses, required notices and pin commands before running them on your own IPFS node. The site never runs commands. Hosting all public entries requires about **5.88 TB** before IPFS overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage can vary with block sharing and local IPFS settings.
 
-The [6529 registry](https://6529.io/ai/models/pinned) supplies the identifiers. [Our snapshot](docs/ipfs.json) covers five Apache 2.0 bundles with exact GGUF matches by filename, size and published SHA-256. A CID identifies content and does not guarantee a peer is available.
+Leave your node online to serve other people. This uses upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/). No GPU is required.
 
 ### Check or update the catalog
 
@@ -31,7 +35,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 
 The online check reads Hugging Face repository metadata and makes anonymous HEAD requests through the download redirects. It compares sizes and published hashes without transferring or executing weights. For independent verification after downloading, use `shasum -a 256 "model.gguf"` on macOS or `sha256sum "model.gguf"` on Linux and compare all 64 hexadecimal characters.
 
-The IPFS check compares the reviewed snapshot against the catalog. Its online mode also checks a pinned 6529 registry revision, manifest digests, license metadata and CID table. It never fetches weight files. Regenerate the reviewed snapshot with `python3 -B scripts/check-ipfs.py --online --write`. When adding a bundle, review pinning rights and update the allowlist, registry revision and snapshot hashes in the checker and [IPFS module](docs/ipfs.js) together. The browser tests use local Chromium with external requests blocked.
+The IPFS check validates the snapshot hash, browser integrity pin and conditional ID redaction. Its online mode also checks a pinned 6529 registry revision, manifest digests, license metadata and CID table. It never fetches weight files. Regenerate the reviewed snapshot with `python3 -B scripts/check-ipfs.py --online --write`. When refreshing the registry, review pinning rights and update the registry revision, counts and snapshot hashes in the checker, interface, tests and [IPFS module](docs/ipfs.js) together. The browser tests use local Chromium with external requests blocked.
 
 ## Weightlink v2 · Separate protocol preview
 

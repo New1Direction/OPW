@@ -1,8 +1,10 @@
 import {test as base,expect} from "@playwright/test";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 
 const read=name=>JSON.parse(readFileSync(new URL("../docs/"+name,import.meta.url),"utf8"));
-const models=read("models.json"), bundles=read("ipfs.json");
+const models=read("models.json"), entries=read("ipfs.json");
+const available=entries.filter(e=>!e.conditional);
 
 // Inspect links without following them. Block external requests even in popups.
 const test=base.extend({
@@ -10,7 +12,7 @@ const test=base.extend({
     const blocked=[];
     await context.route("**/*",route=>{
       const url=new URL(route.request().url());
-      if(url.origin===baseURL && !/\.gguf$/i.test(url.pathname)) return route.continue();
+      if(url.origin===baseURL && !/\.(gguf|ggml|safetensors|bin)$/i.test(url.pathname)) return route.continue();
       blocked.push(url.href);
       return route.abort();
     });
@@ -19,89 +21,191 @@ const test=base.extend({
   }
 });
 
-test("IPFS filters by exact GGUF and keeps Hugging Face as the default",async({page})=>{
-  await page.goto("/");
-  await expect(page.locator(".card")).toHaveCount(models.length);
-  await expect(page.locator(".card a.download[href^='https://huggingface.co/']")).toHaveCount(models.length);
-  await page.locator("#ipfsFilter").click();
-  await expect(page).toHaveURL(/#ipfs$/);
-  await expect(page.locator(".card")).toHaveCount(bundles.length);
+async function checkDownload(page,file){
   const modal=page.locator("#modal");
-  for(const pin of bundles){
-    const m=models.find(m=>m.id===pin.id);
-    const f=m.files.find(f=>f.sha256===pin.sha256 && f.bytes===pin.bytes);
-    const card=page.locator('.card[data-model="'+m.id+'"]');
-    const file=encodeURIComponent(f.name);
-    await card.locator("button.download.ipfs").click();
-    await expect(modal.locator("a[href^='https://huggingface.co/']")).toHaveAttribute("href",
-      "https://huggingface.co/"+m.repo+"/resolve/"+m.revision+"/"+file+"?download=true");
-    await expect(modal.locator("a.gateway")).toHaveAttribute("href",
-      "https://ipfs.filebase.io/ipfs/"+pin.cid+"?download=true&filename="+file);
-    await expect(modal).toContainText(pin.sha256);
-    await expect(modal).toContainText("ipfs get");
-    await expect(modal).toContainText(pin.cid);
-    await page.keyboard.press("Escape");
-  }
-  await page.reload();
-  await expect(page.locator(".card")).toHaveCount(bundles.length);
-});
+  await expect(modal.locator("a.gateway")).toHaveAttribute("href",
+    "https://ipfs.filebase.io/ipfs/"+file.cid+"?download=true&filename="+encodeURIComponent(file.path));
+  await expect(modal).toContainText(file.sha256);
+  await expect(modal).toContainText("ipfs get");
+  await expect(modal).toContainText(file.cid);
+}
 
-test("changing quantization updates the mirror and Help host selects that model",async({page})=>{
+async function checkHostLink(page,entry){
+  await page.locator("#modal a[href='#host']").click();
+  await expect(page).toHaveURL(/#host$/);
+  await expect(page.locator('.bundle[data-name="'+entry.name+'"] input')).toBeChecked();
+  await page.locator("#review").click();
+  await expect(page.locator("#modal")).toContainText("ipfs pin add "+entry.folder);
+  await expect(page.locator("#modal")).toContainText("ipfs pin add "+entry.manifest);
+}
+
+test("Hugging Face remains the default, with mirrors only for exact GGUF matches",async({page})=>{
   await page.goto("/");
   await expect(page.locator("#ipfsFilter")).toBeVisible();
-  const model=models.find(m=>m.files.length>1 && bundles.some(b=>b.id===m.id));
-  const pin=bundles.find(b=>b.id===model.id);
-  const card=page.locator('.card[data-model="'+model.id+'"]');
-  for(const file of model.files){
-    await card.locator("select").selectOption(file.name);
-    await expect(card.locator(".ipfs")).toHaveCount(file.sha256===pin.sha256?1:0);
+  await expect(page.locator(".card a.download[href^='https://huggingface.co/']")).toHaveCount(18);
+  const mirrors=available.flatMap(entry=>entry.files.map(file=>({entry,file})));
+  let count=0;
+  for(const model of models){
+    const card=page.locator('.card[data-model="'+model.id+'"]');
+    const matches=model.files.map(f=>mirrors.find(({file})=>
+      file.sha256===f.sha256 && file.bytes===f.bytes && file.path===f.name));
+    if(!matches.some(Boolean)){
+      await expect(card.locator(".ipfs")).toHaveCount(0);
+      continue;
+    }
+    for(const [index,match] of matches.entries()){
+      if(matches.length>1) await card.locator("select").selectOption(model.files[index].name);
+      await expect(card.locator(".ipfs")).toHaveCount(match?1:0);
+      if(!match) continue;
+      await card.locator(".ipfs").click();
+      await checkDownload(page,match.file);
+      await page.keyboard.press("Escape");
+      count++;
+    }
   }
-  await card.locator("select").selectOption(model.files.find(f=>f.sha256===pin.sha256).name);
-  await card.locator(".ipfs").click();
-  await page.locator("#modal a[href='#host']").click();
-  await expect(page.locator("#bundles input:checked")).toHaveCount(1);
-  await page.locator("#review").click();
-  await expect(page.locator("#modal code")).toContainText(pin.folder);
+  expect(count).toBe(5);
+  await page.locator('.card[data-model="gemma-4-12b"] .ipfs').click();
+  await checkHostLink(page,available.find(e=>e.name==="gemma-4-12b"));
 });
 
-test("Help host budgets cover complete folders and manifests on mobile",async({page})=>{
+test("archive search opens all files, including individual weight shards",async({page})=>{
+  await page.goto("/");
+  await page.locator("#ipfsFilter").click();
+  await expect(page).toHaveURL(/#ipfs$/);
+  await expect(page.locator("#archiveCount")).toContainText("297");
+  await expect(page.locator("#entries .entry")).toHaveCount(24);
+  const entry=available.find(e=>e.name==="acestep-5hz-lm-4b-safetensors");
+  await page.locator("#archiveQuery").fill(entry.name);
+  await page.locator('.entry[data-name="'+entry.name+'"] .getFiles').click();
+  const pick=page.locator("#filePick");
+  await expect(pick.locator("option")).toHaveCount(entry.files.length);
+  const weights=entry.files.filter(f=>f.role==="weights");
+  await checkDownload(page,weights[0]);
+  await pick.selectOption({index:1});
+  await checkDownload(page,weights[1]);
+  await checkHostLink(page,entry);
+});
+
+test("all registry entries are reachable, unique and filterable",async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/#ipfs");
+  await expect(page.locator("#archiveCount")).toContainText("297");
+  const names=[];
+  for(let i=0;i<Math.ceil(entries.length/24);i++){
+    if(i) await page.locator("#next").click();
+    names.push(...await page.locator(".entry").evaluateAll(rows=>rows.map(r=>r.dataset.name)));
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
+  }
+  expect(names.sort()).toEqual(entries.map(e=>e.name).sort());
+  await page.locator("#access").selectOption("conditional");
+  await expect(page.locator("#archiveCount")).toHaveText("28 entries");
+  await expect(page.locator(".entry .getFiles:not(.restricted)")).toHaveCount(0);
+  await page.locator("#access").selectOption("public");
+  await page.locator("#formats").getByText("safetensors").click();
+  await expect(page.locator("#archiveCount")).toHaveText("112 entries");
+});
+
+test("conditional entries require license review and reject unrelated CIDs",async({page})=>{
+  const restricted=entries.filter(e=>e.conditional);
+  expect(restricted).toHaveLength(28);
+  expect(restricted.every(e=>!e.folder && !e.manifest && e.files.every(f=>!f.cid))).toBe(true);
+  await page.goto("/#ipfs");
+  await page.locator("#archiveQuery").fill("lfm3-1.7b");
+  await page.locator('.entry[data-name="lfm3-1.7b"] .getFiles').click();
+  const modal=page.locator("#modal");
+  await expect(modal.locator('a[href^="https://6529.io/ai/models/pinned"]').first()).toBeVisible();
+  await expect(modal.locator("a.gateway")).toHaveCount(0);
+  // A public entry's valid-looking pair must not unlock another entry.
+  await modal.locator("#folderInput").fill(available[0].folder);
+  await modal.locator("#manifestInput").fill(available[0].manifest);
+  await modal.locator("#checkPair").click();
+  await expect(modal.locator("[role=status]")).toContainText("do not match");
+  await expect(modal).toBeVisible();
+  await expect(modal.locator("a.gateway")).toHaveCount(0);
+  await expect(modal).not.toContainText("ipfs pin add");
+  await expect(modal.locator("a[href='#host']")).toHaveCount(0);
+});
+
+test("synthetic conditional pair is checked locally and only for this load",async({page,baseURL})=>{
+  // Replace a single row with a test-only pair. Never fetch IDs from an
+  // access-controlled service or follow a link to a model file.
+  const mock=structuredClone(entries);
+  const entry=mock.find(e=>e.conditional);
+  const folder="bafybei"+"a".repeat(52),manifest="bafkrei"+"a".repeat(52);
+  const hash=(data,encoding)=>createHash("sha256").update(data).digest(encoding);
+  entry.pairHash=hash(folder+"\n"+manifest,"hex");
+  const body=JSON.stringify(mock);
+  const source=readFileSync(new URL("../docs/ipfs.js",import.meta.url),"utf8");
+  await page.route(baseURL+"/ipfs.json*",r=>r.fulfill({contentType:"application/json",body}));
+  await page.route(baseURL+"/ipfs.js?*",r=>r.fulfill({contentType:"application/javascript",
+    body:source.replace(/integrity:"sha256-[^"]+"/,'integrity:"sha256-'+hash(body,"base64")+'"')}));
+  await page.goto("/#ipfs");
+  const open=async()=>{
+    await page.locator("#archiveQuery").fill(entry.name);
+    await page.locator('.entry[data-name="'+entry.name+'"] .getFiles').click();
+  };
+  await open();
+  await page.locator("#folderInput").fill(folder);
+  await page.locator("#manifestInput").fill(manifest);
+  await page.locator("#checkPair").click();
+  await expect(page.locator("#modal [role=status]")).toContainText("Confirm");
+  await page.locator("#modal .confirm input").check();
+  await page.locator("#checkPair").click();
+  await expect(page.locator("#modal .gateway")).toHaveAttribute("href",new RegExp("/ipfs/"+folder+"/"));
+  await checkHostLink(page,{...entry,folder,manifest});
+  await page.goto("/?reload=1#ipfs");
+  await open();
+  await expect(page.locator("#folderInput")).toHaveValue("");
+  await expect(page.locator("#modal .gateway")).toHaveCount(0);
+});
+
+test("mobile planner budgets include complete shared folders and deduplicate pin commands",async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
   await page.locator("#helpHost").click();
   await expect(page).toHaveURL(/#host$/);
-  const boxes=page.locator("#bundles input[type=checkbox]"),review=page.locator("#review");
-  await expect(boxes).toHaveCount(bundles.length);
-  for(const budget of [1,5,10,20,40]){
-    await page.locator("#budgets").getByRole("button",{name:budget+" GB",exact:true}).click();
-    let free=budget*1e9;
-    const selected=bundles.filter(b=>{
-      if(b.total>free) return false;
-      free-=b.total;
-      return true;
-    });
-    await expect(page.locator("#bundles input:checked")).toHaveCount(selected.length);
-    await review.click();
-    const code=page.locator("#modal .copyLine code");
-    await expect(code.first()).toBeVisible();
-    const lines=(await code.allTextContents()).join("\n").split("\n").filter(Boolean);
-    expect(lines).toEqual(selected.flatMap(b=>["ipfs pin add "+b.folder,"ipfs pin add "+b.manifest]));
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
-    await page.keyboard.press("Escape");
+  await expect(page.locator(".bundle")).toHaveCount(297);
+  await expect(page.locator(".bundle input[type=checkbox]")).toHaveCount(269);
+  await page.locator("#hostQuery").fill("gemma-4-12b");
+  await expect(page.locator('.bundle[data-name="gemma-4-12b"]')).toBeVisible();
+  await expect(page.locator('.bundle[data-name="smollm2-360m"]')).toBeHidden();
+  await page.locator("#hostQuery").clear();
+  const budgets=[1,10,100,1000,6000];
+  const chosen=page.locator(".bundle:has(input:checked)");
+  for(const [index,gb] of budgets.entries()){
+    await page.locator("#budgets button").nth(index).click();
+    const names=await chosen.evaluateAll(rows=>rows.map(row=>row.dataset.name));
+    const selected=available.filter(e=>names.includes(e.name));
+    expect(selected.length).toBeGreaterThan(0);
+    expect(selected).toHaveLength(names.length);
+    const folders=new Map(selected.map(e=>[e.folder,e.folderBytes]));
+    const bytes=[...folders.values(),...selected.map(e=>e.manifestBytes)].reduce((a,b)=>a+b,0);
+    expect(bytes).toBeLessThanOrEqual(gb*1e9);
   }
-  await page.locator("#budgets").getByRole("button",{name:"1 GB",exact:true}).click();
-  await boxes.last().check();
+  const review=page.locator("#review");
+  await page.locator("#clearBundles").click();
   await expect(review).toBeDisabled();
-  await boxes.last().uncheck();
-  await boxes.first().uncheck();
-  await expect(review).toBeDisabled();
+  await page.locator("#allPublic").click();
+  await expect(chosen).toHaveCount(269);
+  await review.click();
+  const code=page.locator("#modal .copyLine code");
+  await expect(code.first()).toBeVisible();
+  const lines=(await code.allTextContents()).join("\n").split("\n").filter(Boolean);
+  const ids=new Set(available.flatMap(e=>[e.folder,e.manifest]));
+  expect(lines).toHaveLength(472);
+  expect(lines.sort()).toEqual([...ids].map(cid=>"ipfs pin add "+cid).sort());
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
 });
 
 for(const fault of ["unavailable","mismatched","unsafe"]){
-  test("catalog keeps only direct downloads with "+fault+" IPFS metadata",async({page,baseURL})=>{
+  test("catalog keeps direct downloads with "+fault+" IPFS metadata",async({page,baseURL})=>{
     await page.route(baseURL+"/ipfs.json*",route=>{
       if(fault==="unavailable") return route.fulfill({status:503});
-      const patch=fault==="unsafe" ? {folder:bundles[0].folder+"; exit"} : {sha256:"0".repeat(64)};
-      return route.fulfill({json:bundles.map(b=>({...b,...patch}))});
+      const rows=structuredClone(entries);
+      const first=rows.find(e=>!e.conditional);
+      if(fault==="unsafe") first.folder+="; exit";
+      else first.files[0].sha256="0".repeat(64);
+      return route.fulfill({json:rows});
     });
     await page.goto("/");
     await expect(page.locator(".card a.download[href^='https://huggingface.co/']")).toHaveCount(models.length);

@@ -1132,3 +1132,14 @@ MIT License. Copyright (c) 2023 LobeHub.
 See docs/assets/icons/LICENSE.txt for the full text.
 Model names and marks identify their respective publishers.
 Model files are hosted externally and retain their respective license terms.
+
+IPFS model registry metadata
+============================================================
+6529 AI
+Copyright 2026 The 6529 AI Authors
+Apache License, Version 2.0 (full text above)
+https://github.com/6529-Collections/6529-ai/tree/9f785a1f8e05595afb31355590e784da61d1c5ec/pins
+The catalog in docs/ipfs.json derives from that revision's index,
+manifests and file table. It combines selected metadata, computes folder
+sizes and omits conditional content identifiers. Individual model files
+retain their own licenses. No model weights are included.

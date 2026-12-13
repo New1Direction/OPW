@@ -1,148 +1,169 @@
-import { $, icon, el, link, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
+import { $, icon, el, link, show, copyLine, fileURL } from "./ui.js";
+import { amount, mark, format, indexEntry, buildArchive } from "./archive.js";
+import { buildPlanner } from "./hosting.js";
 
 const registry="https://github.com/6529-Collections/6529-ai/blob/9f785a1f8e05595afb31355590e784da61d1c5ec/pins/registry/manifests/";
+const pinned="https://6529.io/ai/models/pinned";
 const setup="https://docs.ipfs.tech/install/command-line/";
 const mirrors=new Map();
-export const mirrorFor=file=>mirrors.get(file);
+const folderID=/^bafybei[a-z2-7]{52}$/;
+const manifestID=/^bafkrei[a-z2-7]{52}$/;
+let planner,renderArchive;
 
-export async function prepareIPFS(models) {
-  const response=await fetch("./ipfs.json",{
-    credentials:"omit",redirect:"error",
-    integrity:"sha256-k1cWdwbUoga0cMPWy7V+6Lf6BkWW8JKsUjSbDPZedIs="
-  });
-  if (!response.ok) throw new Error("IPFS metadata unavailable");
-  const rows=await response.json();
-  // An optional mirror must match this exact GGUF, even after a catalog update.
-  const bundles=[];
-  for (const p of rows) {
-    const model=models.find(m=>m.id===p.id);
-    const file=model?.files.find(f=>f.sha256===p.sha256 && f.bytes===p.bytes);
-    if (!file || model.license!=="Apache 2.0" || !/^[\w-][\w.-]*\.gguf$/.test(file.name) ||
-        ![p.cid,p.folder].every(id=>/^bafybei[a-z2-7]{52}$/.test(id)) ||
-        !/^bafkrei[a-z2-7]{52}$/.test(p.manifest) || !/^[a-z0-9.-]+$/.test(p.name) ||
-        !Number.isSafeInteger(p.total) || p.total<=file.bytes) continue;
-    bundles.push({...p,model,file,url:registry+p.name+".json"});
-  }
-  if (!bundles.length) throw new Error("No matching bundles");
-  buildPlanner(bundles);
-  for (const item of bundles) mirrors.set(item.file,item);
-  $("ipfsFilter").hidden=false;
-  $("hostError").hidden=true;
-  $("planner").hidden=false;
+export function mirrorFor(file) {
+  const hit=mirrors.get(file.sha256);
+  return hit && hit.file.bytes===file.bytes && hit.file.path===file.name ? hit : null;
 }
-
-export function ipfsButton(file,primary=false) {
-  const item=mirrorFor(file);
-  const button=el("button",primary?"download ipfs":"ipfs",icon("cube"),primary?"Get via IPFS":"IPFS");
-  if (primary) button.append(el("span","filesize",fileSize(file.bytes)));
-  button.type="button";
-  button.title="Download "+item.model.name+" "+file.quant+" via IPFS";
+export function ipfsButton(file,model) {
+  const {item,file:match}=mirrorFor(file);
+  const button=el("button","ipfs",icon("cube"),"IPFS");
+  button.title="Download "+item.title+" via IPFS";
   button.setAttribute("aria-label",button.title);
   button.setAttribute("aria-haspopup","dialog");
-  button.onclick=()=>openMirror(item);
+  button.onclick=()=>openFiles(item,match,fileURL(model,file));
   return button;
 }
 
-function openMirror({model,file,cid,url,choose}) {
-  const title=el("h2","","Download via IPFS");
-  title.id="modalTitle";
-  const header=el("div","identity",logo(model),el("div","titles",title,
-    el("p","author",model.name+" · "+file.quant)));
-  const gateway=link("https://ipfs.filebase.io/ipfs/"+cid+"?download=true&filename="+encodeURIComponent(file.name),"Download via IPFS");
-  gateway.className="gateway download";
-  gateway.replaceChildren(icon("download"),"Download via IPFS",el("span","filesize",fileSize(file.bytes)));
-  const help=el("a","","Help host this file");
-  help.href="#host";
-  help.onclick=()=>{choose(); $("modal").close();};
-  show(header,
-    el("p","note","The public Filebase gateway can see your IP address and requested file. Availability depends on peers and gateway limits."),
-    gateway,
-    el("p","note","If the gateway stalls, ",link(fileURL(model,file),"use Hugging Face"),"."),
-    el("h3","","IPFS content ID (CID)"),copyLine("CID",cid),
-    el("h3","","Get this file with ",link(setup,"Kubo")),
-    copyLine("IPFS command",'ipfs get -o "'+file.name+'" /ipfs/'+cid),
-    el("h3","","SHA-256"),copyLine("SHA-256",file.sha256),
-    el("p","note","Compare the downloaded file’s checksum before use. ",link(url,"6529 manifest")," · ",link(model.licenseUrl,"License")),
-    el("p","note",help));
-  $("modal").querySelector(".close").focus({preventScroll:true});
-}
-
-function amount(n) {
-  return n>0 && n<1e9 ? (n/1e6).toFixed(1)+" MB" : fileSize(n);
-}
-
-function buildPlanner(bundles) {
-  const budgets=[1,5,10,20,40];
-  const choices=bundles.map(item=>{
-    const input=el("input");
-    input.type="checkbox";
-    input.onchange=refresh;
-    item.choose=()=>fit(budgets.find(gb=>item.total<=gb*1e9),item);
-    const name=el("span","bundleName",item.model.name,
-      el("small","",item.model.publisher+" · "+item.file.quant));
-    const label=el("label","",input,logo(item.model),name,el("span","bundleSize",amount(item.total)));
-    const source=link(item.url,"");
-    source.title="View "+item.model.name+" manifest";
-    source.setAttribute("aria-label",source.title);
-    $("bundles").append(el("div","bundle",label,source));
-    return input;
+export async function prepareIPFS() {
+  const response=await fetch("./ipfs.json?v=3",{
+    credentials:"omit",redirect:"error",
+    integrity:"sha256-bq7UlJN7fLuwX/jTml/moBWbkVdyDUcjASKaX0VjEVU="
   });
-  let budget;
-  const selected=()=>bundles.filter((item,i)=>choices[i].checked);
-  const total=items=>items.reduce((sum,item)=>sum+item.total,0);
-  function refresh() {
-    const items=selected(),used=total(items),left=budget-used;
-    $("usage").classList.toggle("over",left<0);
-    $("used").textContent=amount(used);
-    $("limit").textContent="of "+amount(budget);
-    $("bar").max=budget;
-    $("bar").value=Math.min(budget,used);
-    $("hostStatus").textContent=items.length+(items.length===1?" model":" models")+" selected · "+
-      amount(Math.abs(left))+(left<0?" over budget":" left");
-    $("review").disabled=!used || left<0;
-    $("clearBundles").disabled=!used;
+  if (!response.ok) throw new Error("IPFS metadata unavailable");
+  const rows=await response.json();
+  if (rows.length!==297) throw new Error("Incomplete IPFS snapshot");
+  for (const e of rows) {
+    if (!/^[a-z0-9][a-z0-9_.-]*$/.test(e.name) ||
+        !(e.conditional ? !e.folder && !e.manifest && /^[a-f0-9]{64}$/.test(e.pairHash)
+          : folderID.test(e.folder) && manifestID.test(e.manifest)) ||
+        !e.files.every(f=>/^[a-zA-Z0-9_][a-zA-Z0-9_ .-]*$/.test(f.path) &&
+          (e.conditional ? !f.cid : folderID.test(f.cid)||manifestID.test(f.cid)))) {
+      throw new Error("Invalid IPFS metadata");
+    }
+    e.url=e.conditional?pinned:registry+e.name+".json";
+    indexEntry(e);
   }
-  function fit(gb,requested) {
-    budget=gb*1e9;
-    let remaining=budget;
-    for (const button of $("budgets").children) button.setAttribute("aria-pressed",button.value===String(gb));
-    choices.forEach((input,i)=>{
-      input.checked=requested ? requested===bundles[i] : bundles[i].total<=remaining;
-      if (input.checked) remaining-=bundles[i].total;
-    });
-    refresh();
+  planner=buildPlanner(rows,openFiles,authorize);
+  renderArchive=buildArchive(rows,openFiles,host);
+  for (const item of rows) {
+    if (item.conditional || item.format!=="GGUF") continue;
+    for (const file of item.files) {
+      if (file.role==="weights") mirrors.set(file.sha256,{item,file});
+    }
   }
-  for (const gb of budgets) {
-    const button=el("button","",gb+" GB");
-    button.type="button";
-    button.value=gb;
-    button.onclick=()=>fit(gb);
-    $("budgets").append(button);
-  }
-  $("clearBundles").onclick=()=>{choices.forEach(input=>input.checked=false);refresh();};
-  $("review").onclick=()=>{
-    const items=selected();
-    if (items.length && total(items)<=budget) review(items,amount(total(items)));
-  };
-  fit(1);
+  $("hostError").hidden=$("archiveError").hidden=true;
+  $("planner").hidden=$("archiveData").hidden=false;
 }
 
-function review(items,size) {
-  const title=el("h2","","Review pin commands");
-  title.id="modalTitle";
-  const sources=el("div","sources");
-  for (const item of items) {
-    sources.append(el("div","",link(item.url,item.model.name)," · ",link(item.model.licenseUrl,"License")));
+function heading(item,title) {
+  const h=el("h2","",title);
+  h.id="modalTitle";
+  return el("div","identity",mark(item),el("div","titles",h,el("p","author",item.title+" · "+format(item))));
+}
+
+function host(item) {
+  if (!item.folder) return authorize(item,()=>host(item));
+  planner.choose(item);
+  $("modal").close();
+  if (location.hash!=="#host") location.hash="host";
+  else window.scrollTo(0,0);
+}
+
+// Conditional identifiers never enter localStorage or the URL. The hash binds
+// the two IDs to a single registry row. It cannot attest to a user's rights.
+function authorize(item,done) {
+  if (item.folder) return done();
+  const field=(label,id)=>{
+    const input=el("input");
+    input.id=id;
+    input.autocomplete="off";
+    input.autocapitalize="off";
+    input.spellcheck=false;
+    input.maxLength=90;
+    return el("label","pairField",label,input);
+  };
+  const folder=field("Folder CID","folderInput"),manifest=field("Manifest CID","manifestInput");
+  const confirm=el("input");
+  confirm.type="checkbox";
+  const status=el("p","note");
+  status.setAttribute("role","status");
+  const check=el("button","download","Check IDs and continue");
+  check.id="checkPair";
+  check.onclick=async()=>{
+    const a=folder.querySelector("input").value.trim(),b=manifest.querySelector("input").value.trim();
+    if (!folderID.test(a) || !manifestID.test(b)) {
+      status.textContent="Paste the folder and manifest IDs from the same 6529 entry.";
+      return;
+    }
+    const data=new TextEncoder().encode(a+"\n"+b);
+    const digest=await crypto.subtle.digest("SHA-256",data);
+    const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+    if (hash!==item.pairHash) {
+      status.textContent="Those IDs do not match this build. Check the name and version on 6529.";
+      return;
+    }
+    if (!confirm.checked) {
+      status.textContent="Confirm you have reviewed the license and are eligible to continue.";
+      return;
+    }
+    if (!check.isConnected || !$("modal").open) return;
+    item.folder=a;item.manifest=b;
+    planner.unlock(item);
+    renderArchive();
+    done();
+  };
+  show(heading(item,"License review"),
+    el("p","note",el("strong","",item.license)," · ",item.summary),
+    el("p","note","Search for this exact name on ",link(pinned,"6529’s pinning page"),
+      ". Open the row and review the terms. If 6529 offers access and you qualify, accept there and copy both IDs."),
+    copyLine("registry name",item.name),
+    folder,manifest,
+    el("label","confirm",confirm,"I’ve accepted the terms and can use this build for my intended purpose."),
+    status,check,
+    el("p","note","The pair is checked locally for this page session. Some licenses restrict territories. If 6529 withholds access, choose a different build."));
+}
+
+function openFiles(item,initial,hf) {
+  if (!item.folder) return authorize(item,()=>openFiles(item));
+  const files=[...item.files].sort((a,b)=>Number(b.role==="weights")-Number(a.role==="weights"));
+  const weights=files.filter(f=>f.role==="weights").length;
+  const pick=el("select");
+  pick.id="filePick";
+  pick.setAttribute("aria-label","Choose a file");
+  for (const f of files) pick.append(new Option(f.path+" · "+amount(f.bytes),f.path));
+  if (initial) pick.value=initial.path;
+  const view=el("div","chosenFile");
+  function select() {
+    const f=files[pick.selectedIndex],name=encodeURIComponent(f.path);
+    const path=f.cid || item.folder+"/"+name;
+    const gateway=link("https://ipfs.filebase.io/ipfs/"+path+"?download=true&filename="+name,"");
+    gateway.className="gateway download";
+    gateway.replaceChildren(icon("download"),"Download via IPFS",el("span","filesize",amount(f.bytes)));
+    const alt=el("p","note","Gateways see your IP and request. Large downloads can stall or hit limits.");
+    if (f.bytes<50e9) alt.append(" ",link("https://ipfs.6529.io/ipfs/"+item.folder+"/"+name+"?download=true","Try 6529 instead"));
+    if (hf && f===initial) alt.append(" · ",link(hf,"Hugging Face"));
+    const filePath=f.cid || item.folder+"/"+f.path;
+    view.replaceChildren(el("p","fileLabel",f.role+" · "+f.path),gateway,alt,
+      el("h3","","SHA-256 · compare after download"),copyLine("SHA-256",f.sha256),
+      el("h3","",f.cid?"IPFS file CID":"IPFS file path"),copyLine("IPFS path",filePath),
+      el("h3","","Get this file with ",link(setup,"Kubo")),
+      copyLine("IPFS command",'ipfs get -o "'+f.path+'" "/ipfs/'+filePath+'"'));
   }
-  const commands=items.map(item=>"ipfs pin add "+item.folder+"\nipfs pin add "+item.manifest).join("\n\n");
-  const output=copyLine("pin commands",commands);
-  output.classList.add("pinCommands");
-  output.querySelector("button").append("Copy commands");
-  show(title,
-    el("p","","About "+size+" before IPFS overhead. Each pair of commands downloads and keeps a model folder with its license, plus a separate manifest."),
-    el("p","note","Hosting uses upload bandwidth. Your IP address, peer ID and shared content IDs can be ",
-      link("https://docs.ipfs.tech/concepts/privacy-and-encryption/","publicly visible"),"."),
-    el("p","note",link(setup,"Set up Kubo")," on the host and start the IPFS daemon. Review each manifest and license, then run the commands in a second terminal. Leave the daemon running to share."),
-    sources,output,
-    el("p","note","Availability depends on peers. ",link("https://docs.ipfs.tech/reference/kubo/cli/#ipfs-pin-ls","Check your pins")));
+  pick.onchange=select;
+  select();
+  const all=el("details","folderDetails",
+    el("summary","","Get the whole folder · "+amount(item.folderBytes)),
+    el("p","note","Use Kubo to retrieve all files."+(item.folderBytes>item.size?" This shared folder also contains other versions.":"")),
+    copyLine("folder command",'ipfs get -o "'+item.name+'" /ipfs/'+item.folder));
+  const help=el("a","","Help host this build");
+  help.href="#host";
+  help.onclick=event=>{event.preventDefault();host(item);};
+  const info=el("p","note",link(item.url,item.conditional?"6529 license review":"6529 manifest")," · ",
+    item.licenseUrl?link(item.licenseUrl,item.license):item.license);
+  if (item.repo) info.append(" · ",link("https://huggingface.co/"+item.repo,"Source"));
+  const detail=el("p","note",files.length+(files.length===1?" file":" files")+" · "+amount(item.size)+" · "+
+    item.engines.join(", ")+(weights>1?". Get all "+weights+" weight files for this build.":""));
+  if (item.code) detail.append(" This model requires custom code. Review it before running.");
+  show(heading(item,"Download via IPFS"),detail,el("div","filePicker",pick,help),view,all,info);
+  $("modal").querySelector(".close").focus({preventScroll:true});
 }
