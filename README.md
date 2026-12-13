@@ -26,7 +26,7 @@ In either browser mode, the browser fetches manifests from GitHub and files from
 
 **Sharing on IPFS** means the node has a relay address and has sent at least one provider announcement. Peer discovery, relay availability and downloads depend on network conditions. Browsers can pause background windows. **Stop & clear files** ends the session and removes the temporary copy. Closing or reloading the window or tab that runs the node ends sharing. If cleanup is interrupted, the next visit tries to clear leftover blocks.
 
-**To keep hosting with the browser closed**, use an existing IPFS node. Select **IPFS app → Download IPFS list**. The text file contains one content ID per line, deduplicated across all selected folders and manifests. Keep the list private if it includes restricted IDs. In a [WebUI with bulk import](https://github.com/ipfs/ipfs-webui/blob/main/src/files/modals/bulk-import-modal/bulk-import-modal.tsx), import the list into a new empty folder, check the item count, then explicitly pin that folder to the local node. Wait for pinning to finish and keep the node running. The site never contacts your node or verifies its pins.
+**To keep hosting on IPFS with the browser closed**, use an existing IPFS node. Select **IPFS app → Download IPFS list**. The text file contains one content ID per line, deduplicated across all selected folders and manifests. Keep the list private if it includes restricted IDs. In a [WebUI with bulk import](https://github.com/ipfs/ipfs-webui/blob/main/src/files/modals/bulk-import-modal/bulk-import-modal.tsx), import the list into a new empty folder, check the item count, then explicitly pin that folder to the local node. Wait for pinning to finish and keep the node running. The site never contacts your node or verifies its pins.
 
 **Advanced · Kubo pin commands** is also available for people running the command-line client. All public entries need about **5.88 TB** before overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage depends on block sharing and IPFS settings.
 
@@ -39,6 +39,16 @@ npm run build
 npm test
 ```
 
+### [Seed with a torrent app](https://new1direction.github.io/OPW/#seed)
+
+Select **Open magnet** to hand a build to an existing torrent app. The browser or app may ask for confirmation. Once the app accepts the transfer, you can quit the browser. Keep the app running and seeding enabled. If the link does nothing, expand **Files, sources and magnet** and paste the magnet into your client. This shares the model over BitTorrent. It does not pin an IPFS folder. Peers, trackers and web seeds may see your IP address.
+
+The first [snapshot](docs/torrents.json) lists five matches from [Pirate Face](https://pirateface.co/how-it-works). **Fewest seeders** brings models with the lowest reported counts to the top. Counts are dated observations. To recruit a volunteer, choose **Copy invite** on any torrent or select a single public IPFS build. Invitations contain only the site address, a hosting mode and a public build name. The recipient chooses whether to share.
+
+The catalog only links public, ungated builds with a matching file inventory. The checker compares each file’s path, published SHA-256 and size with 6529, checks the torrent info hashes and compares weight checksums with the pinned Hugging Face revision. It does not retrieve weights. A torrent info hash authenticates torrent metadata. Compare downloaded files with the published SHA-256 values before using them. Review the license and retain all required notices.
+
+The website reads a local, integrity-pinned snapshot. It constructs magnets with fixed tracker and web seed destinations and never receives a Pirate Face account key or connects to a torrent client’s control interface. Browsing the catalog makes no request to a tracker. Availability and successful seeding depend on the client and the network.
+
 ### Check or update the catalog
 
 Edit [models.json](docs/models.json) using existing entries as examples. Each file must be a standalone text GGUF in a public repository at an immutable commit. Keep split archives and vision adapters out of the single-file list.
@@ -48,11 +58,16 @@ python3 -B scripts/check-models.py
 python3 -B scripts/check-models.py --online
 python3 -B scripts/check-ipfs.py
 python3 -B scripts/check-ipfs.py --online
+python3 -B scripts/test_torrent_descriptor.py
+python3 -B scripts/check-torrents.py
+python3 -B scripts/check-torrents.py --online
 ./node_modules/.bin/playwright test --config e2e/catalog.config.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
 The online check reads Hugging Face repository metadata and makes anonymous HEAD requests through the download redirects. It compares sizes and published hashes without transferring or executing weights. For independent verification after downloading, use `shasum -a 256 "model.gguf"` on macOS or `sha256sum "model.gguf"` on Linux and compare all 64 hexadecimal characters.
+
+To refresh torrent candidates, use a fresh metadata cache outside the repository. Run `python3 -B scripts/check-torrents.py --discover --online --cache /path/to/fresh-cache`. Review skipped builds and matches, then repeat with `--write`, inspect the changes and update the integrity pin in [seeding.js](docs/seeding.js). Only use a cache collected on the observation date. The online check without discovery compares published builds and allows seeder counts to change.
 
 The IPFS check validates the snapshot hash, browser integrity pin and conditional ID redaction. Its online mode also checks a pinned 6529 registry revision, manifest digests, license metadata and CID table. It never fetches weight files. Regenerate the reviewed snapshot with `python3 -B scripts/check-ipfs.py --online --write`. When refreshing the registry, review pinning rights and update the registry revision, counts and snapshot hashes in the checker, interface, tests and [IPFS module](docs/ipfs.js) together. The browser tests use local Chromium with external requests blocked.
 

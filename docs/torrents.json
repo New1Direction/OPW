@@ -1,0 +1,50 @@
+{
+  "observed": "2026-12-13",
+  "builds": [
+    {
+      "name": "acestep-5hz-lm-4b-safetensors",
+      "source": "ACE-Music/acestep-5Hz-lm-4B",
+      "revision": "0a3ec94b557aea7d508da38b31cfe7341f6ff737",
+      "v1": "e0a964ebbcc5d3b14c9653d464aaa10414bd8a5b",
+      "v2": "7eac01e36ecbbe7c99995b6436d9e24834a00843842c1e302c790017b51121b7",
+      "seeds": 1,
+      "webseed": true
+    },
+    {
+      "name": "esm2-t6-8m",
+      "source": "biohub/esm2_t6_8M_UR50D",
+      "revision": "c731040fcd8d73dceaa04b0a8e6329b345b0f5df",
+      "v1": "d7786da1ea2bdfe96af9d72dbb6b58d7c3c519ee",
+      "v2": "2574b14266c7bcea307565d2bf2d84f3e19089f0c3e53b5e524b003950ca9ea5",
+      "seeds": 2,
+      "webseed": true
+    },
+    {
+      "name": "table-transformer-detection",
+      "source": "microsoft/table-transformer-detection",
+      "revision": "2357cbe2b5a5d1c03e54f32764f06058933b65ab",
+      "v1": "8afd7b977b0aca7b18676f3016a38e61b31db13d",
+      "v2": "d5bcb11dc1c43a2379dae862d312723aaff3e96c1a2051b6a9dfb8e09ee1b1a8",
+      "seeds": 2,
+      "webseed": true
+    },
+    {
+      "name": "table-transformer-structure",
+      "source": "microsoft/table-transformer-structure-recognition",
+      "revision": "f4d4bdc85c3fe4b1fa49658882a5d38bbdd0f343",
+      "v1": "1b444c0d6078c2d1c4491034c026c932e6325279",
+      "v2": "19ae4b85320329b2038337b887e551fee1987c410b97f4e3375282ff69f10cc0",
+      "seeds": 2,
+      "webseed": true
+    },
+    {
+      "name": "zoedepth-nyu-kitti",
+      "source": "Intel/zoedepth-nyu-kitti",
+      "revision": "f364d4c7936e91f465abba182208dd68142bf0ca",
+      "v1": "7236dd6a0a973d5c2fb8cb72c7365d8b9e20df01",
+      "v2": "61d410c2f1f5ee2a35536e716542e32420782faea84442919ce820953c51fab9",
+      "seeds": 2,
+      "webseed": true
+    }
+  ]
+}

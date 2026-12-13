@@ -13,8 +13,8 @@
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="catalog.css?v=2">
-<link rel="stylesheet" href="ipfs.css?v=5">
-<script type="module" src="catalog.js?v=5"></script>
+<link rel="stylesheet" href="ipfs.css?v=6">
+<script type="module" src="catalog.js?v=6"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -123,10 +123,34 @@
   <div class="hero">
    <div class="intro">
     <h1 id="hostTitle">Keep models <span>online.</span></h1>
-    <p>Share open weights over IPFS in a small window. No install, terminal or GPU needed.</p>
+    <p>Share models over IPFS from your browser or seed them with a torrent app. No account or GPU needed.</p>
    </div>
    <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
   </div>
+  <div class="hostTabs" role="group" aria-label="Hosting network">
+   <a id="ipfsTab" href="#host"><i data-icon="cube"></i>IPFS hosting</a>
+   <a id="torrentTab" href="#seed"><i data-icon="drive"></i>Torrent app <span id="seedTotal" hidden></span></a>
+  </div>
+  <div id="seedPanel" hidden>
+   <div class="seedIntro">
+    <h2>Share after closing your browser</h2>
+    <p>Choose <b>Open magnet</b>. Once your torrent app accepts the download, you can quit the browser. Keep the app running with seeding enabled.</p>
+    <p id="seedPrivacy">BitTorrent uses disk space and upload bandwidth. Peers and trackers can see your IP address. No app? Copy an invite for a friend or <a href="#host">host in your browser</a>.</p>
+   </div>
+   <div id="seedTools" hidden>
+    <div><strong id="seedCount"></strong><span>Seeders reported by <a href="https://pirateface.co/" target="_blank" rel="noopener noreferrer">Pirate Face</a> on <time id="seedDate"></time></span></div>
+    <select id="seedOrder" aria-label="Sort torrents">
+     <option value="small">Smallest first</option>
+     <option value="fewest">Fewest seeders</option>
+    </select>
+    <a id="allSeeds" href="#seed" hidden>All torrents →</a>
+   </div>
+   <p id="seedState" role="status">Checking torrent listings…</p>
+   <div id="seedList" hidden></div>
+   <p class="hostSource">Only public builds with matching file lists, sizes and published checksums are listed. Seeder counts are a snapshot. Availability can change.</p>
+  </div>
+  <div id="ipfsPanel">
+  <p id="inviteError" role="status" hidden>This invitation doesn’t match a public build. <a href="#host">Browse public builds</a></p>
   <div id="planner" hidden>
    <section aria-labelledby="choose" id="selectionPanel">
     <div class="hostHeading"><h2 id="choose">Choose models</h2><button id="clearBundles" type="button">Clear selection</button></div>
@@ -172,6 +196,7 @@
       </ol>
       <p>Wait for pinning to finish. Keep the node online to share. Treat the list as private if it includes restricted IDs.</p>
      </div>
+     <div id="hostInvite"></div>
      <p id="sessionResult" role="status" hidden></p>
      <button id="review" type="button">Advanced · Kubo pin commands <i data-icon="arrow"></i></button>
     </div>
@@ -188,12 +213,13 @@
   <p id="hostError" role="status">Loading model bundles…</p>
   <p class="hostSource">Presets fill the budget with public folders. Shared folders count once. Leave room for IPFS overhead.</p>
   <p class="hostSource">Model folders from <a href="https://6529.io/ai/models/pinned" target="_blank" rel="noopener noreferrer">6529’s IPFS registry <i data-icon="external"></i></a> · <a href="https://docs.ipfs.tech/how-to/pin-files/" target="_blank" rel="noopener noreferrer">How pinning works <i data-icon="external"></i></a> · <a href="host-licenses.txt" target="_blank" rel="noopener noreferrer">Software credits</a></p>
+  </div>
  </section>
 </main>
 <footer class="wrap">
  <div><a href="https://repo.ing/" class="brand"><img alt="" width="25" height="25" src="assets/brand-cat.webp"><span>repo.<b>ing</b></span></a>
  <p>Check each model’s license before use or redistribution.</p></div>
- <div><a href="#ipfs">IPFS downloads</a><a href="https://github.com/New1Direction/OPW/blob/main/docs/models.json">Catalog data</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices</a></div>
+ <div><a href="#ipfs">IPFS downloads</a><a href="#seed">Torrents</a><a href="https://github.com/New1Direction/OPW/blob/main/docs/models.json">Catalog data</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices</a></div>
 </footer>
 <dialog id="modal" aria-labelledby="modalTitle">
  <div class="panel">

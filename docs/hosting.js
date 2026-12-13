@@ -1,6 +1,7 @@
+import { invite } from "./seeding.js";
 import { $, icon, el, link, show, copyLine } from "./ui.js";
 import { amount, format, mark, matcher } from "./archive.js";
-import { browserHost } from "./tab-host.js?v=5";
+import { browserHost } from "./tab-host.js?v=6";
 
 // Pinning a folder also pins files from sibling variants. Charge each CID once.
 function plan(items) {
@@ -15,7 +16,7 @@ function plan(items) {
 export function buildPlanner(entries,open,authorize) {
   const browser=browserHost(entries,exportList);
   const budgets=[1,10,100,1000,6000];
-  const selected=new Set();
+  const selected=new Set(),matchesTorrent=new Set();
   const rows=new Map();
   const sorted=entries.slice().sort((a,b)=>a.folderBytes-b.folderBytes || a.name.localeCompare(b.name));
   function updateList() {
@@ -44,7 +45,19 @@ export function buildPlanner(entries,open,authorize) {
     $("review").disabled=!valid || !used || left<0;
     browser.update(selected,used,!$("review").disabled);
     $("clearBundles").disabled=!used;
+    updateInvite();
     updateList();
+  }
+  function updateInvite() {
+    const single=selected.size===1 && [...selected][0];
+    $("hostInvite").replaceChildren();
+    if (!single || single.conditional) return;
+    $("hostInvite").append(invite(single));
+    if (matchesTorrent.has(single.name)) {
+      const torrent=el("a","","Torrent option",icon("arrow"));
+      torrent.href="#seed/"+single.name;
+      $("hostInvite").append(torrent);
+    }
   }
   function updateSelection() {
     for (const [item,row] of rows) {
@@ -133,7 +146,11 @@ export function buildPlanner(entries,open,authorize) {
   $("customGB").value=1;
   selected.add(sorted.find(e=>!e.conditional));
   updateSelection();
-  return {choose,unlock(item){fillRow(item,rows.get(item));updateSelection();}};
+  return {
+    choose,
+    torrents(names){for (const name of names) matchesTorrent.add(name); updateInvite();},
+    unlock(item){fillRow(item,rows.get(item));updateSelection();}
+  };
 }
 
 // WebUI bulk import accepts one CID per line. Never send reviewed IDs to

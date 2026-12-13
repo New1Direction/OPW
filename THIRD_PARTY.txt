@@ -1148,3 +1148,12 @@ Browser IPFS host
 ============================================================
 See docs/host-licenses.txt for the packages, licenses and notices
 included in docs/host-session.min.js. Rebuild with browser-host/build.mjs.
+
+Torrent listing metadata
+============================================================
+Pirate Face · https://pirateface.co/
+docs/torrents.json contains selected public torrent identifiers,
+repository revisions and dated seeder observations, matched against the
+6529 registry and Hugging Face repository metadata. Each listing links
+to the source records. Model licenses remain with their respective
+publishers. No model files or torrent client are bundled.

@@ -1,5 +1,5 @@
 import { $, icon, icons, el, link, button, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
-import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=5";
+import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=6";
 
 icons(document);
 const storage = {
@@ -139,7 +139,12 @@ function render() {
   updateSaved();
 }
 function route() {
-  const hosting=location.hash==="#host",archive=location.hash==="#ipfs";
+  const section=location.hash.split("/")[0];
+  const seeding=section==="#seed",hosting=section==="#host" || seeding,archive=location.hash==="#ipfs";
+  $("seedPanel").hidden=!seeding;
+  $("ipfsPanel").hidden=seeding;
+  $(seeding?"torrentTab":"ipfsTab").setAttribute("aria-current","page");
+  $(seeding?"ipfsTab":"torrentTab").removeAttribute("aria-current");
   $("modal").close();
   $("hosting").hidden=!hosting;
   $("library").hidden=hosting || archive;
@@ -157,7 +162,7 @@ function route() {
   else $("helpHost").removeAttribute("aria-current");
   if (archive) $("archiveNav").setAttribute("aria-current","page");
   else $("archiveNav").removeAttribute("aria-current");
-  document.title=(hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
+  document.title=(seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
   if (models.length) render();
   if (location.hash!=="#models") window.scrollTo(0,0);
 }
@@ -186,6 +191,7 @@ for (const id of ["grid","list"]) $(id).onclick=()=>{view=id;storage.write("view
 document.addEventListener("keydown",e=>{
   if (e.key==="/" && !e.ctrlKey && !e.metaKey && !e.altKey && !$("modal").open && e.target.tagName!=="INPUT") {
     e.preventDefault();
+    if (!$("hosting").hidden && !$("seedPanel").hidden) return;
     $(!$("library").hidden?"query":!$("archive").hidden?"archiveQuery":"hostQuery").focus();
   }
 });
@@ -242,6 +248,7 @@ load();
 prepareIPFS().then(()=>{
   if (models.length) render();
 }).catch(()=>{
+  $("seedState").textContent="Registry unavailable. Refresh to try again.";
   for (const id of ["hostError","archiveError"]) {
     $(id).textContent="IPFS metadata unavailable. Refresh to retry, or browse Models for direct downloads.";
   }

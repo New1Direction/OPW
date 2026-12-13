@@ -342,7 +342,7 @@
 #sessionNotice{display:flex;justify-content:center;align-items:center;gap:18px;background:var(--tint);border-bottom:1px solid var(--ring);padding:11px;font-size:14px;position:sticky;top:0;z-index:5}
 #sessionLink{color:var(--green)}
 #quickStop{white-space:nowrap;font-weight:600}
-body:has(#hosting:not([hidden])) #sessionNotice{display:none}
+body:has(#hosting:not([hidden]) #ipfsPanel:not([hidden]) #planner:not([hidden])) #sessionNotice{display:none}
 #selectionPanel[inert],#budgetControls[inert]{opacity:.67}
 #hosting .hostSource+.hostSource{margin-top:5px}
 @media(max-width:790px){
@@ -382,4 +382,72 @@ body:has(#hosting:not([hidden])) #sessionNotice{display:none}
  #hostModes span{font-size:12px}
  .hostWindow main{padding:16px}
  .hostWindow #sessionPanel{padding:15px}
+}
+
+/* Both networks use the same reviewed catalog and the same host page. */
+.hostTabs{display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.hostTabs a{padding:12px 17px;gap:9px;font-size:15px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.hostTabs a:hover{color:var(--fg)}
+.hostTabs a[aria-current]{color:var(--green);border-bottom-color:var(--green)}
+#seedTotal{background:var(--raised);border-radius:5px;padding:1px 6px;font-size:12px}
+[aria-current] #seedTotal{background:var(--tint)}
+#hostInvite:not(:empty){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 18px;margin-top:11px}
+#hostInvite a{color:var(--green);font-size:13px;gap:5px}
+#hostInvite svg{width:15px}
+#seedDate{white-space:nowrap}
+.invite{color:var(--green);min-height:32px;white-space:nowrap;font-weight:550;font-size:13px}
+.invite svg{width:15px}
+.invite:hover{text-decoration:underline}
+.seedIntro h2{font:700 25px/1.2 var(--title);letter-spacing:-.045em}
+.seedIntro p,#seedState,#inviteError{font-size:15px;line-height:1.6;color:var(--muted);margin-top:8px}
+.seedIntro b{color:var(--fg);font-weight:600}
+#seedPrivacy{font-size:13px;margin-top:5px}
+#seedPanel a:not(.magnet),#inviteError a{color:var(--green);display:inline}
+#seedPanel a:not(.magnet):hover,#inviteError a:hover{text-decoration:underline}
+#seedTools,#seedTools>div,.seedIdentity,.seedActions{display:flex;align-items:center;gap:14px}
+#seedTools{margin:24px 0 14px;justify-content:space-between}
+#seedTools span,#allSeeds{font-size:13px;color:var(--muted)}
+#seedList{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.seedRow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;align-items:center;padding:20px 24px 14px;column-gap:28px}
+.seedRow+.seedRow{border-top:1px solid var(--line)}
+.seedIdentity .logo{height:44px;width:44px;flex-shrink:0}
+.seedIdentity h3{font:700 18px/1.25 var(--title);letter-spacing:-.03em;overflow-wrap:anywhere}
+.seedIdentity small,.seedCount{display:block;color:var(--muted);margin-top:4px;font-size:13px}
+.seedSize{text-align:right;font-size:15px;font-variant-numeric:tabular-nums}
+.seedSize strong{font-weight:600}
+.seedActions{gap:22px;justify-content:end}
+.magnet{flex:0 0 auto;padding:0 16px}
+.magnet svg{width:16px}
+.seedDetails{grid-column:1/-1;color:var(--muted);font-size:13px;margin:4px 0 0 58px;min-width:0;overflow-wrap:anywhere}
+.seedDetails summary{cursor:pointer;width:fit-content;padding:5px 0}
+.seedDetails summary:hover{color:var(--green)}
+.seedDetails p{margin:9px 0;line-height:1.5}
+.seedDetails a svg{width:14px;height:14px;vertical-align:text-bottom;margin-left:4px}
+.seedDetails code{font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+@media(max-width:850px){
+ .seedRow{padding:16px;column-gap:13px}
+ .seedActions{gap:15px}
+ .seedIdentity h3{font-size:16px}
+ #seedTools>div{align-items:start;flex-direction:column;gap:3px}
+}
+@media(max-width:710px){
+ .seedRow{grid-template-columns:minmax(0,1fr) auto;row-gap:9px}
+ .seedDetails{margin:0}
+ .seedActions{grid-column:1/-1;grid-row:3;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px}
+ .seedIdentity{gap:10px}
+ .seedIdentity .logo{width:36px;height:36px}
+ .seedIdentity small,.seedCount{font-size:12px}
+ .seedIntro h2{font-size:21px}
+ .seedIntro p{font-size:14px}
+ .hostTabs{margin-bottom:18px}
+ .hostTabs a{font-size:14px;padding:10px 9px;gap:6px}
+ #seedTools{gap:8px}
+ #seedTools span{font-size:12px}
+ #seedTools select{font-size:12px;padding:0 4px;flex-shrink:0}
+ #allSeeds{white-space:nowrap}
+ .seedSize{font-size:14px}
+}
+@media(max-width:380px){
+ .seedIdentity .logo,.hostTabs svg{display:none}
+ .magnet{padding:0 10px}
 }

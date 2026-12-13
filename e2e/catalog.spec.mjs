@@ -416,3 +416,81 @@ test("IPFS app exports an import list with one CID per line and no duplicates",a
   await expect(page.locator("iframe")).toHaveCount(0);
   expect(context.pages()).toHaveLength(1);
 });
+
+const torrents=read("torrents.json");
+test("torrent handoffs expose only catalog-matched public magnets and explicit sources",async({page})=>{
+  await page.goto("/#host");
+  await page.locator("#torrentTab").click();
+  await expect(page.locator(".seedRow")).toHaveCount(torrents.builds.length);
+  await expect(page.locator("#seedDate")).toHaveAttribute("datetime",torrents.observed);
+  for(const b of torrents.builds) {
+    const item=available.find(e=>e.name===b.name);
+    expect(item.code).toBe(false);
+    const row=page.locator('.seedRow[data-name="'+b.name+'"]');
+    // Never follow these links. No operating system handler or P2P network.
+    const magnet=new URL(await row.locator(".magnet").getAttribute("href"));
+    expect(magnet.protocol).toBe("magnet:");
+    const xt=["urn:btih:"+b.v1];
+    if(b.v2) xt.push("urn:btmh:1220"+b.v2);
+    expect(magnet.searchParams.getAll("xt")).toEqual(xt);
+    expect(magnet.searchParams.getAll("tr")).toEqual(["udp://tracker.pirateface.co:6969/announce"]);
+    expect(magnet.searchParams.getAll("ws")).toEqual(b.webseed?
+      ["https://pirateface.co/api/ws/"+item.repo+"/"+b.revision+"/"]:[]);
+    expect([...magnet.searchParams.keys()].every(k=>["dn","xt","tr","ws"].includes(k))).toBe(true);
+    expect(magnet.searchParams.get("dn")).toBe(item.name);
+    await expect(row.locator(".seedCount")).toHaveText(b.seeds+(b.seeds===1?" seeder":" seeders"));
+    await expect(row.locator('a[href^="https://pirateface.co/"]')).toHaveAttribute("href","https://pirateface.co/"+item.repo);
+    await expect(row.locator('a[href^="https://huggingface.co/"]')).toHaveAttribute("href","https://huggingface.co/"+b.source+"/tree/"+b.revision);
+    expect(await row.locator(".seedDetails code").allTextContents()).toEqual([magnet.href,...item.files.map(f=>f.sha256)]);
+  }
+  await page.locator("#seedOrder").selectOption("fewest");
+  const counts=(await page.locator(".seedCount").allTextContents()).map(t=>parseInt(t,10));
+  expect(counts).toEqual([...counts].sort((a,b)=>a-b));
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test("host invitations strip query data and never start a download",async({page,baseURL,context})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.copied=value;}}});
+  });
+  const name=torrents.builds[0].name;
+  await page.goto("/?ref=private#host/"+name);
+  await expect(page.locator(".bundle:has(input:checked)")).toHaveAttribute("data-name",name);
+  await page.locator("#hostInvite .invite").click();
+  expect(await page.evaluate(()=>window.copied)).toBe(baseURL+"/#host/"+name);
+  await page.locator("#hostInvite a").click();
+  await expect(page.locator(".seedRow")).toHaveCount(1);
+  await page.locator(".seedRow .invite").click();
+  expect(await page.evaluate(()=>window.copied)).toBe(baseURL+"/#seed/"+name);
+  await page.setViewportSize({width:360,height:800});
+  await page.locator(".seedRow summary").click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
+  await page.locator(".seedRow a[href^='#host/']").click();
+  await expect(page.locator("#planner")).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(context.pages()).toHaveLength(1);
+});
+
+test("bad invitation targets and conditional IDs cannot create new handoffs",async({page})=>{
+  const restricted=entries.find(e=>e.conditional).name;
+  for(const name of [restricted,"unknown","yolos-tiny/invalid"]) {
+    await page.goto("/#host/"+name);
+    await expect(page.locator("#inviteError")).toBeVisible();
+    await expect(page.locator("#startHost")).toBeHidden();
+    await page.goto("/#seed/"+name);
+    await expect(page.locator("#seedState")).toContainText("No reviewed torrent");
+    await expect(page.locator("a.magnet")).toHaveCount(0);
+  }
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test("tampered torrent metadata is isolated from browser hosting",async({page,baseURL})=>{
+  const bad=structuredClone(torrents);
+  bad.builds[0].v1="0".repeat(40);
+  await page.route(baseURL+"/torrents.json*",r=>r.fulfill({json:bad}));
+  await page.goto("/#seed");
+  await expect(page.locator("#seedState")).toContainText("unavailable");
+  await expect(page.locator("a.magnet")).toHaveCount(0);
+  await page.locator("#ipfsTab").click();
+  await expect(page.locator("#startHost")).toBeEnabled();
+});
