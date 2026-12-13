@@ -26,6 +26,14 @@ The queue prefers requests without a recent host report and then older requests.
 
 A volunteer reports waiting, copying, local verification or IPFS announcements. Reports are renewed every two minutes and expire after five minutes without renewal. Signatures authenticate the report’s author key only. They cannot prove the user is unique, the model is retrievable, or the volunteer will keep it online. The pool offers no replication guarantee. Signed spam and dishonest reports remain possible. The browser treats reports as hints, bounds event sizes and verification work, and uses a single storage lock.
 
+### [Test hosting without a volunteer](https://github.com/New1Direction/OPW/actions/workflows/yolos-roundtrip.yml)
+
+Maintainers can select **Run workflow** on **main** to test YOLOS Tiny on a temporary standard GitHub runner. This manual test is restricted to the public OPW repository. There is no local install or model download. The workflow has read-only permissions and uploads no artifacts.
+
+One browser submits a signed preservation request. A second browser accepts the assignment, imports the five files from the IPFS gateways and verifies the pinned registry manifest, SHA-256 hashes and IPFS content IDs. The normal hosting session runs with discovery disabled. A fresh IPFS client retrieves every block directly from that browser over Bitswap. A separate browser with no gateway access then checks the complete copy over WebRTC. Each retrieval must verify **26,001,684 bytes in 32 blocks**.
+
+The host and verifier sign a receipt. A fresh dashboard must read it back, count one checked host and return to zero after shutdown. The test checks that the browser database was deleted. Inspect the workflow summary for the result and test receipt ID. All peers and three private relays run on one machine. This cannot establish public reachability, independent ownership or ongoing availability. Test results never credit the public dashboard.
+
 ### [Host YOLOS Tiny for the first live integration test](https://new1direction.github.io/OPW/?v=9#pool/yolos-tiny)
 
 One volunteer can test the direct retrieval path. Open the invitation, choose **Host YOLOS Tiny**, then leave the host window open and the device awake. The link fixes the build even when the request queue changes. Opening the invitation alone never starts a download. The volunteer downloads 26 MB, shares it publicly and may upload another 26 MB per complete check, plus overhead. Peers can see the host’s IP address. **Stop & clear** ends hosting.

@@ -28,7 +28,7 @@ jobs:
           npm ci --prefix browser-host --ignore-scripts --no-audit --no-fund
       - name: Test isolation and verification with synthetic data
         working-directory: browser-host
-        run: node --test prepare.test.mjs relay.test.mjs retrieval.test.mjs proof.test.mjs
+        run: node --test prepare.test.mjs bitswap.test.mjs relay.test.mjs retrieval.test.mjs proof.test.mjs
       - name: Request, host, retrieve, check the dashboard and clear
         env:
           PILOT_VISIBILITY: ${{ github.event.repository.visibility }}

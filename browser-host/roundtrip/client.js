@@ -46,21 +46,23 @@ export async function join(item,run) {
     async request() {
       requireTest(await wire.request(name)===3,"Request not acknowledged.");
     },
-    async host() {
+    async host(address) {
       await until(s=>s.requests.some(r=>r.name===name),"No signed request.");
       const job=assignment([item],100e6,live.requests,live.reports);
       requireTest(job?.name===name && job.bytes===bytes && job.items.length===1,"Wrong assignment.");
       await wire.report("copying",name);
       const {prepare}=await import("/prepare.js");
-      prepared=await prepare(job.items[0],AbortSignal.timeout(155000),stage=>console.log("stage "+stage));
+      prepared=await prepare(job.items[0],address,stage=>console.log("stage "+stage));
       drain=offerChecks({wire,items:job.items,db:prepared.db,signal:stop.signal,report(){}});
       requireTest(await wire.report("verified",name,true,true)===3,"Host not acknowledged.");
-      return prepared.source;
+      return prepared.peer;
     },
     async verify() {
       await until(s=>s.reports.some(r=>r.pilot && r.checkable),"No opted-in host.");
       requireTest(!live.receipts.length && live.reports.length===1 &&
         !(await indexedDB.databases()).length,"Verifier was not fresh.");
+      requireTest(document.querySelector(".preservationHealth small").textContent==="0 checked hosts",
+        "An unchecked report was credited.");
       const host=live.reports[0].pubkey;
       let received=0;
       const result=await checkHost({wire,host,items:[item],run,signal:AbortSignal.timeout(115000),

@@ -15,6 +15,7 @@ if (process.platform!=="linux" || env.GITHUB_ACTIONS!=="true" || env.RUNNER_ENVI
 
 const {build}=await import("esbuild");
 const {chromium}=await import("@playwright/test");
+const {listenBitswap}=await import("./bitswap.mjs");
 const {attachRelay}=await import("./relay.mjs");
 const read=path=>readFile(new URL(path,import.meta.url));
 const data=await read("../../docs/ipfs.json");
@@ -30,14 +31,15 @@ assets.set("/prepare.js",(await build({
   bundle:true,write:false,format:"esm",platform:"browser",target:"es2022",minify:true
 })).outputFiles[0].contents);
 
-let origin,relay,importing=false,blocked=false;
-const external="https://raw.githubusercontent.com https://ipfs.6529.io https://ipfs.filebase.io https://huggingface.co https://*.hf.co";
+let origin,relay,receiver,importing=false,blocked=false;
+const external="https://raw.githubusercontent.com https://ipfs.6529.io https://ipfs.filebase.io";
 const server=createServer((req,res)=>{
   if (!origin || "http://"+req.headers.host!==origin || req.method!=="GET") return res.writeHead(403).end();
   const path=req.url;
   const page=["/host","/verifier","/observer"].includes(path);
   if (!page && !assets.has(path)) return res.writeHead(404).end();
-  const connect=origin.replace("http:","ws:")+(path==="/host"?" "+external:"");
+  const bitswap="ws://127.0.0.1:"+receiver.address.split("/")[4];
+  const connect=origin.replace("http:","ws:")+(path==="/host"?" "+bitswap+" "+external:"");
   res.writeHead(200,{
     "Content-Type":page?"text/html":"text/javascript",
     "Content-Security-Policy":"default-src 'none'; script-src 'self'; connect-src "+connect+"; base-uri 'none'; frame-ancestors 'none'",
@@ -55,14 +57,13 @@ async function open(role) {
   browsers.push(browser);
   const page=await browser.newPage({serviceWorkers:"block"});
   page.on("console",msg=>{
-    if (/^stage (import|fallback|pinning|pinned)$/.test(msg.text())) console.log(msg.text());
+    if (/^stage (download|pinning|connecting|network)$/.test(msg.text())) console.log(msg.text());
   });
   await page.route("**/*",route=>{
     const url=new URL(route.request().url());
     if (url.origin===origin && (url.pathname==="/"+role ||
         assets.has(url.pathname) && (role==="host" || url.pathname!=="/prepare.js"))) return route.continue();
-    if (role==="host" && importing && url.protocol==="https:" && (external.split(" ").includes(url.origin) ||
-        url.hostname.endsWith(".hf.co"))) return route.continue();
+    if (role==="host" && importing && url.protocol==="https:" && external.split(" ").includes(url.origin)) return route.continue();
     blocked=true;
     return route.abort();
   });
@@ -83,10 +84,12 @@ async function test() {
   console.log("Signed test request accepted by all three private relays.");
   const host=await open("host");
   importing=true;
-  const source=await host.page.evaluate(()=>window.session.host());
+  const peer=await host.page.evaluate(address=>window.session.host(address),receiver.address);
   importing=false;
-  if (!["IPFS","IPFS + pinned originals","Pinned originals"].includes(source)) throw new Error("Invalid source.");
-  console.log("Host verified and pinned the folder and manifest. File source: "+source);
+  console.log("Host verified and pinned the folder, files and manifest.");
+  const retrieval=await receiver.verify(item,peer);
+  if (retrieval.bytes!==bytes || retrieval.blocks!==blocks) throw new Error("Incomplete Bitswap retrieval.");
+  console.log("Full retrieval from the browser over IPFS Bitswap verified.");
   const verifier=await open("verifier");
   const start=Date.now();
   const row=await verifier.page.evaluate(()=>window.session.verify());
@@ -103,16 +106,17 @@ async function test() {
   return [
     "## YOLOS Tiny isolated hosting test passed",
     "One temporary GitHub machine with separate Chrome processes. No public hosting or preservation credit.",
-    "Signed request → assignment → import and offline pins → WebRTC retrieval → signed receipt → fresh dashboard read-back.",
-    "File source was "+source+". All five files and the manifest passed verification.",
-    bytes+" bytes · "+blocks+" blocks · "+seconds+" seconds for connection, retrieval and receipt",
+    "Signed request → assignment → import and pins → Bitswap → WebRTC → signed receipt → fresh dashboard read-back.",
+    "All five files and the manifest passed twice, once over IPFS Bitswap and once over WebRTC.",
+    bytes+" bytes · "+blocks+" blocks per retrieval · "+seconds+" seconds for WebRTC connection, retrieval and receipt",
     "Test receipt ID \`"+row.id+"\`",
-    "The test dashboard went from one checked host to zero. Host database cleared."
+    "Checked hosts on the test dashboard went from zero to one and back to zero. Host database cleared."
   ].join("\n\n");
 }
 
 let summary;
 try {
+  receiver=await listenBitswap();
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
   origin="http://127.0.0.1:"+server.address().port;
@@ -128,6 +132,7 @@ try {
   relay?.close();
   server.close();
   server.closeAllConnections();
+  await receiver?.close();
 }
 if (summary) {
   console.log(summary);
