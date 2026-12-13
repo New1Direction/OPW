@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#faf9f6">
+  <title>Weightlink v2 — Provider network</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <button class="brand" id="home" title="New chat"><img src="/mark.svg" alt="">Weightlink<small class="release">v2</small></button>
+    <nav aria-label="Chat actions">
+      <button id="nodes" class="status" title="View providers"><i class="dot"></i><span id="count">Connecting</span></button>
+      <span class="rule"></span>
+      <button class="square" id="theme" title="Switch to dark mode" aria-label="Switch to dark mode"><span data-icon="moon"></span></button>
+      <button id="history" aria-label="Chat history" class="plain" title="Chat history"><span data-icon="history"></span><span class="desktop">History</span></button>
+      <button id="new" aria-label="New chat" class="outline" title="New chat"><span data-icon="plus"></span><span class="desktop">New chat</span></button>
+    </nav>
+  </header>
+  <main>
+    <section id="welcome">
+      <canvas id="art" aria-hidden="true"></canvas>
+      <h1>Ask the network</h1>
+      <p>Open-weight AI, no account required.</p>
+    </section>
+    <section id="thread" aria-label="Conversation" aria-live="polite" hidden></section>
+    <section class="input-area">
+      <div id="banner" class="banner" hidden></div>
+      <div id="problem" role="alert" hidden></div>
+      <form id="composer">
+        <textarea id="prompt" autocomplete="off" spellcheck="false" rows="2" placeholder="Message the model…" aria-label="Message the model" maxlength="49152"></textarea>
+        <div class="tools">
+          <button type="button" id="choose" title="Choose a model and provider">
+            <span data-icon="layers"></span><span id="model">Find a model</span><span data-icon="down"></span>
+          </button>
+          <button type="button" id="adjust" class="square" title="Generation settings" aria-label="Generation settings"><span data-icon="settings"></span></button>
+          <button type="button" id="route" aria-label="View privacy details"><span data-icon="shield"></span><span id="routeLabel">Privacy details</span></button>
+          <button id="send" type="submit" aria-label="Send" title="Send message" disabled><span data-icon="up"></span></button>
+        </div>
+      </form>
+      <div id="telemetry" hidden></div>
+      <div id="suggestions">
+        <button data-suggestion="Explain how a language model turns a sentence into tokens. Use one simple example." ><span data-icon="bulb"></span>Explain a concept</button>
+        <button data-suggestion="Write a small Python function that finds duplicate files by content. Include an example and explain the tradeoffs."><span data-icon="code"></span>Write code</button>
+        <button data-suggestion="Suggest five unusual weekend projects I can build with open-weight AI. Include a first step for each."><span data-icon="spark"></span>Brainstorm</button>
+        <button data-suggestion="Help me draft a short, friendly email inviting a few friends to try my new project."><span data-icon="pen"></span>Draft an email</button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <button id="temporary" aria-pressed="false"><span data-icon="ghost"></span><span id="tempLabel">Temporary chat</span></button>
+    <button id="about">How privacy works <span data-icon="diagonal"></span></button>
+  </footer>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <div class="panel-top"><h2 id="panelTitle"></h2><button class="square" id="close" aria-label="Close dialog"><span data-icon="x"></span></button></div>
+    <div id="panelBody"></div>
+  </dialog>
+  <div class="toast" id="toast" hidden role="status"></div>
+</body>
+</html>

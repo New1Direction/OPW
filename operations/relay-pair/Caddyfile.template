@@ -1,0 +1,33 @@
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			idle 90s
+		}
+	}
+}
+
+HOSTNAME {
+	header {
+		-Server
+		Cache-Control "no-store"
+		X-Content-Type-Options "nosniff"
+	}
+	@id {
+		method GET
+		path /relay-id
+	}
+	@rpc {
+		method GET
+		path /healthz /weightlink/v2/socket
+	}
+	route {
+		respond @id "RELAY_ID" 200
+		reverse_proxy @rpc 127.0.0.1:18981
+		respond 404
+	}
+}

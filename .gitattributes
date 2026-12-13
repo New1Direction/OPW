@@ -1,0 +1,5 @@
+*.wasm binary
+web/dist/app.js linguist-generated=true
+docs/wasm_exec.js linguist-vendored=true
+web/gen/** linguist-generated=true whitespace=-blank-at-eof
+gen/** linguist-generated=true

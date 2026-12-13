@@ -1,0 +1,83 @@
+syntax = "proto3";
+package weightlink.v2;
+
+option go_package = "weightlink/gen/weightlink/v2;pb";
+
+message Registration {
+  string provider = 1;
+  string name = 2;
+  string encryption_key = 3;
+  string model = 4;
+  string weights_sha256 = 5;
+  uint32 context_tokens = 6;
+  uint32 concurrency = 7;
+  uint64 input_price = 8;
+  uint64 output_price = 9;
+  uint64 sequence = 10;
+  int64 expires = 11;
+  bool simulation = 12;
+  string signature = 13;
+}
+message Challenge { string nonce = 1; }
+message Join {
+  Registration registration = 1;
+  string proof = 2;
+}
+message Ready { uint64 sequence = 1; }
+message Heartbeat { string nonce = 1; }
+message Cancel { string id = 1; }
+message Failure { string id = 1; string code = 2; }
+message Query {
+  string id = 1;
+  string provider = 2;
+  string encryption_key = 3;
+  string model = 4;
+  string registration_signature = 5;
+  bytes encapsulated = 6;
+  bytes ciphertext = 7;
+}
+message Receipt {
+  string id = 1;
+  string provider = 2;
+  string encryption_key = 3;
+  string model = 4;
+  string input_hash = 5;
+  string output_hash = 6;
+  int64 finished = 7;
+  uint32 prompt_tokens = 8;
+  uint32 completion_tokens = 9;
+  uint32 cached_tokens = 10;
+  bool simulation = 11;
+  string signature = 12;
+}
+message Chunk {
+  string id = 1;
+  uint32 index = 2;
+  bool final = 3;
+  bytes ciphertext = 4;
+  Receipt receipt = 5;
+}
+message Frame {
+  oneof body {
+    Challenge challenge = 1;
+    Join join = 2;
+    Ready ready = 3;
+    Heartbeat ping = 4;
+    Heartbeat pong = 5;
+    Query query = 6;
+    Chunk chunk = 7;
+    Cancel cancel = 8;
+    Failure failure = 9;
+  }
+}
+message ListRequest {}
+message Listing {
+  Registration registration = 1;
+  uint32 available = 2;
+}
+message ListResponse { repeated Listing listings = 1; }
+service NetworkService {
+  rpc Serve(stream Frame) returns (stream Frame);
+  rpc List(ListRequest) returns (ListResponse);
+  rpc Generate(Query) returns (stream Chunk);
+}

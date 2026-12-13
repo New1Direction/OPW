@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Try an encrypted Weightlink v2 request in your browser. Inspect the relay's ciphertext, verify a signed reply and try changing one bit.">
+<title>OPW · Weightlink protocol lab</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="wasm_exec.js"></script>
+<script defer src="lab.js"></script>
+</head>
+<body>
+<header>
+ <a href="./" class="brand" aria-label="OPW home"><img src="mark.svg" alt="" width="37" height="37">OPW</a>
+ <nav aria-label="Project">
+  <a class="protocol" href="https://github.com/New1Direction/OPW/blob/main/PROTOCOL.md">Protocol</a>
+  <a href="https://github.com/New1Direction/OPW">GitHub <span aria-hidden="true">↗</span></a>
+  <a class="get" href="https://github.com/New1Direction/OPW/releases/tag/v0.1.0">Get the node <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+ </nav>
+</header>
+<main>
+ <div class="hero">
+  <div>
+   <div class="tag"><i></i> Weightlink v2 <span>/</span> Protocol lab</div>
+   <h1>What can a<br><em>relay</em> see?</h1>
+   <p>Send an encrypted message through a simulated relay. Inspect what it sees and verify the provider’s reply.</p>
+  </div>
+  <img src="relay.svg" width="600" height="360" alt="An orange padlock on a relay routing encrypted packets">
+ </div>
+ <section id="lab" aria-labelledby="test">
+  <div class="strip"><h2 id="test">Try the protocol</h2><div class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg> Runs in this tab <span>·</span> No model connected</div></div>
+  <div class="trip">
+   <form id="client" autocomplete="off">
+    <h3><span>01</span><label for="message">Your message</label></h3>
+    <textarea id="message" spellcheck="false" rows="3" maxlength="1024" required placeholder="Type a test message" autocomplete="off">Hello, Weightlink!</textarea>
+    <div class="controls">
+     <button id="send" disabled>Encrypt &amp; send <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+     <label class="tamper" title="Flip one bit after encryption"><input type="checkbox" id="tamper">Flip a bit</label>
+    </div>
+   </form>
+   <div class="relay">
+    <h3><span>02</span>Relay view</h3>
+    <code id="cipher">Loading encryption…</code>
+    <div class="info" id="relay-info"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span id="size">HPKE encrypted payload</span></div>
+   </div>
+   <div class="provider" role="status" aria-live="polite" aria-atomic="true">
+    <h3><span>03</span>Provider reply</h3>
+    <p id="answer">Preparing the example…</p>
+    <div class="info" id="outcome">Waiting for verification</div>
+   </div>
+  </div>
+  <details id="details" hidden>
+   <summary id="inspect">Inspect exchange</summary>
+   <dl id="fields"></dl>
+  </details>
+  <noscript>JavaScript and WebAssembly are required for the interactive lab. You can also run the simulator from the repository.</noscript>
+ </section>
+ <div class="explain">
+  <div><h2>Try changing one bit</h2><p>Check <b>Flip a bit</b> and send again. The demo changes one bit of the encrypted request. The provider should reject it before producing a reply.</p></div>
+  <div><h2>Who can read the message?</h2><p>The client and provider can read it. A relay sees encrypted content, message sizes, timing and routing details. A valid signature identifies a key. Hardware verification is a separate step.</p></div>
+ </div>
+</main>
+<footer><span>OPW / Weightlink v2</span><a href="https://github.com/New1Direction/OPW/tree/main/cmd/browserlab">Demo source ↗</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices ↗</a></footer>
+</body>
+</html>

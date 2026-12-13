@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weightlink v2 · 24-hour capacity planner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f3;color:#24241f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:15px;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:auto;padding:32px 32px 70px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding-bottom:25px;border-bottom:1px solid #dedcd4}.brand{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:640;letter-spacing:-1px}.brand img{width:35px}
+button,select,input{font:inherit;font-variant-numeric:tabular-nums;color:inherit;border:1px solid #d9d6cd;background:white;border-radius:9px;padding:9px 12px}button{cursor:pointer;font-size:13px}button:hover{background:#f3efe7}input:focus-visible,button:focus-visible{outline:2px solid #ed591e;outline-offset:2px}
+h1{font-weight:540;font-size:clamp(34px,5vw,53px);letter-spacing:-.054em;line-height:1.1;margin:36px 0 8px}h2{font-size:20px;letter-spacing:-.7px;margin:0 0 18px;font-weight:600}
+p{color:#67645e;line-height:1.55;margin:0}small{font-size:12px;color:#716e66}
+.cols{display:grid;grid-template-columns:minmax(300px,4fr) 7fr;gap:20px;margin:28px 0 18px}
+section{background:white;border:1px solid #e0ddd5;padding:25px;border-radius:19px;box-shadow:0 3px 10px #392a0a04}
+label{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:14px;margin:9px 0}input{width:110px;text-align:right;min-width:0}
+hr{border:none;border-top:1px solid #ebe8e0;margin:20px 0}
+#daily{font-size:clamp(46px,7.7vw,80px);letter-spacing:-.065em;font-weight:500;margin:7px 0 12px;display:block;line-height:1.1}
+#difference{font-size:14px;color:#9f420e;line-height:1.5}.caption{font-size:11px;font-weight:600;letter-spacing:1px;color:#787469;text-transform:uppercase}
+#scale{position:relative;height:22px;background:#f1efe9;border-radius:5px;margin:26px 0 9px}
+#bar{height:100%;background:repeating-linear-gradient(115deg,#e7571a 0 6px,#ef6630 6px 8px);border-radius:5px}
+#tick{position:absolute;top:-5px;height:32px;width:2px;background:#25241f}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:16px}.kpis div{min-width:0}.kpis b{display:block;font-size:clamp(21px,2.5vw,30px);font-weight:540;letter-spacing:-1px;overflow-wrap:anywhere}
+.output{background:#f7f6f1;padding:16px 18px;border-radius:12px;font-size:14px;margin-top:20px;line-height:1.55}
+.cost{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}
+.cost h2{margin-bottom:7px}a{color:#ad4317}footer{margin:19px 4px;color:#716e66;font-size:13px;line-height:1.6}
+.fleet{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:36px;align-items:center;margin:18px 0}
+.fleet h2{margin:8px 0 12px}.fleet p+p{margin-top:12px;font-size:14px}
+.fleet table{width:100%;border-collapse:collapse;text-align:right}
+.fleet th,.fleet td{padding:10px 12px;border-bottom:1px solid #ebe8e0}
+.fleet thead th{font-size:13px;font-weight:550;color:#625e57;vertical-align:bottom}
+.fleet th:first-child{text-align:left}.fleet tbody th{font-weight:550}
+.fleet tr>:nth-child(2){background:#f7f6f1}.fleet thead tr>:nth-child(n+3){color:#9f420e}
+.fleet tbody tr:last-child>*{border-bottom:0}
+@media(max-width:880px){.fleet{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:520px){.fleet th,.fleet td{padding:10px 4px}.fleet thead th{font-size:12px}.fleet table{font-size:14px}}
+@media(max-width:780px){main{padding:22px 16px}.cols,.cost{grid-template-columns:1fr;gap:16px}.cols section+section{grid-row:1}section{padding:20px}.kpis{gap:8px}.kpis b{font-size:21px}.caption{font-size:10px}small{font-size:11px}}
+</style></head>
+<body><main>
+<header><div class="brand"><img src="../web/mark.svg" alt="">Weightlink v2</div><button id="reset">Reset scenario</button></header>
+<h1>24-hour capacity planner</h1>
+<p>Compare your workload with the reported 1.09 billion tokens across 94,677 calls in 24 hours. All capacity estimates are projections.</p>
+<div class="cols">
+<section><h2>Workload assumptions</h2>
+<label>Active agents<input type="number" id="agents" min="1" max="100000" value="500"></label>
+<label>Successful calls per agent<input type="number" id="calls" min="1" max="100000" value="200"></label>
+<label>Input tokens per call<input type="number" id="prompt" min="1" max="131072" value="11000"></label>
+<label>Output tokens per call<input type="number" id="completion" min="1" max="4096" value="1000"></label>
+<hr>
+<label>Average service time, sec<input type="number" id="latency" min="1" max="210" value="30"></label>
+<label>Peak / mean load<input type="number" id="peak" min="1" max="20" step="0.1" value="1.5"></label>
+<label>Target utilization, %<input type="number" id="util" min="10" max="100" value="80"></label>
+<p><small>Include actual prompts and generated text once. Cache hits are already included in prompt counts.</small></p>
+</section>
+<section aria-live="polite">
+<div class="caption">Combined tokens · daily projection</div>
+<output id="daily"></output>
+<div id="difference"></div>
+<div id="scale"><div id="bar"></div><div id="tick"></div></div>
+<div class="row"><small>0</small><small>Black marker = 1.09B</small><small id="max"></small></div>
+<hr>
+<div class="kpis"><div><b id="vol"></b><small>Daily calls</small></div><div><b id="rpm"></b><small>Calls / minute</small></div><div><b id="needed"></b><small>Calls for 1.2B</small></div></div>
+<div class="kpis"><div><b id="prefill"></b><small>Input tokens / sec</small></div><div><b id="decode"></b><small>Output tokens / sec</small></div><div><b id="slots"></b><small>Peak slots to plan</small></div></div>
+<div class="output" id="note"></div>
+</section></div>
+<section class="fleet" aria-labelledby="fleet-title">
+<div>
+<div class="caption">Fixed benchmark · 24 hours</div>
+<h2 id="fleet-title">Nodes to beat 1.09 billion tokens</h2>
+<p>Across 94,677 calls, the benchmark averages about <span id="call-size"></span> tokens per call. A sustained <strong id="target-rate"></strong> tokens per second across input and output would beat it.</p>
+<p>The minimum assumes 100% utilization. The 3× and 4× scenarios multiply that node count to allow for traffic spikes and uneven model demand. Test each model under load to check queue times.</p>
+</div>
+<table aria-labelledby="fleet-title">
+<thead><tr><th scope="col">Tokens/s<br>per node</th><th scope="col">Minimum<br>nodes</th><th scope="col">3×<br>nodes</th><th scope="col">4×<br>nodes</th></tr></thead>
+<tbody id="fleet-rows"></tbody>
+</table>
+</section>
+<section class="cost">
+<div><h2>Size a paid pilot</h2><p>Measure one complete replica on the actual prompt mix, with attestation enabled. Enter completed calls per minute at your latency limit.</p>
+<label>Measured calls / min per replica<input id="bench" type="number" placeholder="Unknown" min="0.01" max="100000" step="0.01"></label>
+<label>Hourly USD per replica<input id="price" type="number" min="0" max="50000" value="5.50" step="0.01"></label>
+</div><div><div class="caption">Estimated reservation</div><div id="estimate" class="output" aria-live="polite"></div>
+<p><small>The default hourly price is an illustration. Enter a current quote for the whole replica. The estimate excludes setup, failover, bandwidth and other services.</small></p></div>
+</section>
+<footer>Illustrative traffic only. A relay load test cannot supply a GPU benchmark. A replica is a complete serving unit, which may require several GPUs. This planner runs in your browser and sends no data.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),inputs=[...document.querySelectorAll("input")];
+const fmt=(v,n=0)=>v.toLocaleString("en-US",{maximumFractionDigits:n,minimumFractionDigits:n});
+const set=(id,txt)=>$(id).textContent=txt;
+const mag=n=>n>=1e9?fmt(n/1e9,3)+"B":n>=1e6?fmt(n/1e6,2)+"M":fmt(n);
+const base=1090000000, referenceCalls=94677, seconds=86400;
+set("call-size",fmt(base/referenceCalls));
+set("target-rate",fmt(Math.ceil((base+1)/seconds)));
+for (const rate of [100,500,1000,2500,5000]){
+ const minimum=Math.ceil((base+1)/(rate*seconds));
+ const row=$("fleet-rows").insertRow(), label=document.createElement("th");
+ label.scope="row";label.textContent=fmt(rate);row.append(label);
+ for (const multiple of [1,3,4]) row.insertCell().textContent=fmt(minimum*multiple);
+}
+function update(){
+ const bad=inputs.find(x=>(!x.value&&x.id!=="bench")||!x.validity.valid);
+ if(bad){set("daily","—");for(const id of ["difference","vol","rpm","needed","prefill","decode","slots","note","estimate","max"])set(id,"—");set("difference","Enter a valid value for "+bad.parentNode.firstChild.textContent.toLowerCase()+".");$("scale").hidden=true;return}
+ $("scale").hidden=false;
+ const [agents,calls,prompt,completion,latency,peak,util,bench,price]=inputs.map(x=>Number(x.value));
+ const vol=agents*calls,each=prompt+completion,total=vol*each,delta=total-base;
+ const design=vol/seconds*peak/(util/100),slots=Math.ceil(design*latency),max=Math.max(total,1.2e9)*1.12;
+ set("daily",mag(total));set("difference",(delta===0?"Even with":fmt(Math.abs(delta/base*100),1)+"% "+(delta>0?"above":"below"))+" the token benchmark · "+fmt(vol-referenceCalls).replace(/^(?=\d)/,"+")+" calls vs. "+fmt(referenceCalls));
+ $("tick").style.left=(100*base/max)+"%";$("bar").style.width=(100*total/max)+"%";set("max",mag(max));
+ set("vol",fmt(vol));set("rpm",fmt(vol/1440,2));set("needed",fmt(Math.ceil(1.2e9/each)));
+ set("prefill",fmt(vol*prompt/seconds));set("decode",fmt(vol*completion/seconds));set("slots",fmt(slots));
+ set("note","Plan for "+fmt(design*60,1)+" successful calls/min at peak with headroom. That is "+fmt(design*prompt)+" input and "+fmt(design*completion)+" output tokens/sec together. "+(slots>128?"Split across at least "+fmt(Math.ceil(slots/128))+" relay instances.":"This fits the 128-job relay limit. GPU capacity still needs a pilot."));
+ const units=Math.ceil(design*60/bench);
+ set("estimate",bench?fmt(units)+" replica"+(units===1?"":"s")+" · $"+fmt(units*price*24,2)+" per 24 hours. This estimate already includes the peak load and utilization you entered.":"Awaiting a real benchmark. One replica at this price costs $"+fmt(price*24,2)+" for 24 hours. The fleet size is unknown.");
+}
+inputs.forEach(i=>i.addEventListener("input",update));
+$("reset").onclick=()=>{inputs.forEach(i=>i.value=i.defaultValue);update()};update();
+</script></body></html>

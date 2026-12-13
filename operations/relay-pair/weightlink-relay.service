@@ -1,0 +1,33 @@
+[Unit]
+Description=Weightlink encrypted routing service
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/opt/weightlink-relay/current/weightlink public-relay --listen 127.0.0.1:18981
+Restart=always
+RestartSec=3s
+TimeoutStopSec=20s
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+LimitNOFILE=8192
+TasksMax=128
+Environment=GOMEMLIMIT=300MiB
+MemoryMax=448M
+
+[Install]
+WantedBy=multi-user.target

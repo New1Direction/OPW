@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="15"><title>Weightlink • Relay status</title>
+<style>
+body{font:16px/1.55 -apple-system,system-ui,sans-serif;background:#f6f5ee;color:#262623;margin:0}main{width:min(780px,90vw);margin:8vh auto}header{display:flex;gap:14px;align-items:center;font-size:23px;font-weight:630;letter-spacing:-.7px}header img{width:35px}header span{margin-left:auto;font:12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1px}h1{margin:55px 0 4px;font-size:clamp(34px,6vw,56px);line-height:1.08;letter-spacing:-.06em;font-weight:570}p{color:#585853;margin-top:12px}article{margin:12px 0;padding:20px 24px;background:white;border:1px solid #ddddd2;border-radius:18px}article strong{display:block;font-size:14px}code{user-select:all;font:clamp(13px,2.6vw,19px) ui-monospace,monospace;letter-spacing:-.6px;overflow-wrap:anywhere;color:#161614}a{font-weight:530;color:#ae3804;float:right;font-size:14px}footer{border-top:1px solid #ddddd2;padding-top:18px;color:#5d5c55;font-size:14px;margin-top:32px}section{margin:34px 0}#dot{color:#d24607}
+</style></head>
+<body><main><header><img src="nodeui/mark.svg" alt="">Weightlink<span>Relay pilot</span></header><h1 id="title">No current addresses</h1><p id="detail">Open Public Relays.command on this Mac to start a temporary network.</p><section id="list"></section><footer><b>Unverified public directory</b> · These relays forward encrypted traffic. They provide no hardware verification or model capacity. Use a trusted provider key or a separate verifier policy. The tunnel service sees network metadata.<p>Free addresses can change. This page refreshes every 15 seconds. To stop both tunnels, open <b>Stop Public Relays.command</b> in the Weightlink folder.</p></footer></main>
+<script>
+const pilot = /*STATUS*/null;
+const at=id=>document.getElementById(id);
+if(pilot && pilot.end>Date.now()/1000 && Math.abs(Date.now()/1000-pilot.seen)<35){
+const live=Object.entries(pilot.origins);
+at("title").textContent=live.length===2?"Two relay addresses":live.length===1?"One relay address":"Starting relays…";
+at("detail").textContent="Copy the WSS origins into Set up sharing. Scheduled stop by "+new Date(pilot.end*1000).toLocaleTimeString()+". Both run on this Mac.";
+for(const [id,origin] of live){
+ const row=document.createElement("article"),link=document.createElement("a"),head=document.createElement("strong"),host=document.createElement("code");
+ link.href=origin.replace("wss://","https://")+"/healthz";link.target="_blank";link.rel="noreferrer noopener";link.textContent="Health check ↗";
+ head.textContent="Relay 0"+(Number(id)+1);host.textContent=origin;row.append(link,head,host);at("list").append(row)
+}}
+</script></body></html>

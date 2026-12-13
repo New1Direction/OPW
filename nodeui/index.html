@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weightlink · Node</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script></head>
+<body>
+<header><div><strong><img src="/mark.svg" width="36" height="36" alt="">Weightlink</strong><span class="sep">/</span>Node</div>
+<button id="refresh" class="plain"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.4 6.6M20 5v6h-6"/></svg><span id="detectLabel">Detect again</span></button></header>
+<main>
+<p role="alert" class="warning" id="error" hidden></p>
+<section id="hero">
+<div id="intro"><div class="eyebrow"><i id="dot"></i><span id="status" role="status">Checking connection</span></div>
+<h1 id="title">Your node</h1>
+<p id="description">Connecting to the local console…</p>
+<div id="start" hidden>
+<button id="simulate" class="primary"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>Run simulation</button>
+<button id="configure">Set up sharing <span aria-hidden="true">→</span></button>
+</div>
+<button id="stop" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop node</button>
+</div>
+<canvas id="chip" aria-hidden="true"></canvas>
+</section>
+<section class="metrics" aria-label="Session totals">
+<div><span>Calls served</span><b id="served">—</b></div><div><span>In progress</span><b id="active">—</b></div>
+<div><span>Errors</span><b id="errors">—</b></div><div><span>Tokens reported</span><b id="tokens">—</b></div>
+</section>
+<div class="grid">
+<section class="panel">
+<h2><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>This device</h2>
+<dl><dt>Processor</dt><dd id="cpu">Detecting…</dd><dt>Memory</dt><dd id="ram">—</dd><dt>Graphics</dt><dd id="gpu">—</dd><dt>Local models</dt><dd id="models">—</dd></dl>
+<p class="note" id="suggestion">Checking local hardware and installed model servers. No model downloads.</p>
+</section>
+<section class="panel">
+<h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Session activity</h2>
+<dl><dt>Mode</dt><dd id="mode">—</dd><dt>Model</dt><dd id="model">—</dd><dt>Relays connected</dt><dd id="connected">—</dd>
+<dt>Engine attempts</dt><dd id="attempts">—</dd>
+<dt>Provider key</dt><dd id="identity"><button class="plain" id="copy" hidden>Copy</button><span id="provider">—</span></dd></dl>
+<details id="keys" hidden><summary>View public keys</summary><small>Provider</small><code id="fullKey"></code><small>Session</small><code id="session"></code></details>
+<p id="message" aria-live="polite" class="note">No compute is being shared.</p>
+</section></div>
+<section class="credits"><h2>Credits <small>Internal units · µUSD</small></h2>
+<div><span>Earned</span><b id="earned">—</b></div><div><span>Transfers acknowledged</span><b id="paid">—</b></div><div><span>Pending notification</span><b id="outstanding">—</b></div></section>
+<footer>Private console on this device. Keep the launch link private. Closing this tab does not stop a running node.</footer>
+</main>
+<dialog id="setup" aria-labelledby="setupTitle">
+<form id="form" autocomplete="off">
+<div class="row"><h2 id="setupTitle">Set up sharing</h2><button class="plain" type="button" id="cancel" aria-label="Close">✕</button></div>
+<fieldset id="fields">
+<div class="pair choices">
+<label><input type="radio" name="mode" value="standard" checked> Standard<small>No hardware verification</small></label>
+<label><input type="radio" name="mode" value="confidential"> Confidential<small>Requires verifier policy</small></label>
+</div>
+<p id="tier"></p>
+<div id="protected" hidden>
+<label>Verifier policy file<input name="policy" placeholder="/private/node/policy.json"></label>
+<label>Binding socket<input name="socket" placeholder="/private/node/bind.sock"></label>
+</div>
+<label>Local model<select id="installed"><option value="">Enter engine and model manually</option></select></label>
+<div class="pair"><label>Local engine URL<input required name="engine" value="http://127.0.0.1:11434/v1"></label><label>Exact model ID<input required name="model" placeholder="Choose a detected model"></label></div>
+<div class="row"><button type="button" id="check" class="plain">Check this engine</button><small id="found"></small></div>
+<label>Weights manifest file<input name="manifest" placeholder="Automatic for installed Ollama models" aria-describedby="manifestNote"></label>
+<small id="manifestNote" aria-live="polite"></small>
+<label>Relay origins <small>One per line, or comma-separated</small><textarea rows="2" required name="relays" placeholder="https://relay.example or wss://relay.example"></textarea></label>
+<div class="pair"><label>Public name<input required name="name" value="Volunteer" maxlength="96"></label><label>Worker cap<input type="number" required name="workers" min="1" max="128" value="1"></label></div>
+<div class="pair"><label>Context tokens<input type="number" name="context" required min="2" max="16777216" value="8192"></label><label>Attempt budget<input required name="max_attempts" type="number" min="1" max="1000000000" value="10"></label></div>
+<small>Each attempt counts, even if it fails. This cap resets when you start a new session.</small>
+<label><input type="checkbox" name="stream"> Stream from an engine that reports final token usage</label>
+<h3>Rates in µUSD per million tokens</h3>
+<div class="pair"><label>Input<input required type="number" name="input_price" value="0" min="0" max="1000000000000"></label><label>Output<input required type="number" name="output_price" value="0" min="0" max="1000000000000"></label></div>
+<label>Private credits database<input name="credits" placeholder="/private/node/credits.db"></label>
+<small>Leave the path blank when both rates are zero. Nonzero rates require a .db file in a private directory (0700). Internal credits have no guaranteed cash value.</small>
+</fieldset>
+<p class="warning" id="issue" hidden role="alert"></p>
+<div id="review" hidden><p>Review these settings before sharing compute.</p><pre id="summary"></pre>
+<p>Anyone using the selected relays may send requests. The local engine receives plaintext. Disable cloud forwarding and confirm you may serve these weights.</p>
+<label><input type="checkbox" id="consent"> I authorize real inference on this machine with the limits above.</label></div>
+<div class="row end"><button type="button" id="edit" hidden>Edit settings</button><button class="primary" id="next">Review settings →</button></div>
+</form></dialog></body></html>
