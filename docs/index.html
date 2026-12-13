@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Browse open model weights from Google, Qwen, OpenAI, Mistral AI and more. Download single-file GGUF models directly from Hugging Face without signing in.">
+<meta name="description" content="Browse open model weights from Google, Qwen, OpenAI, Mistral AI and more. Download GGUF files from Hugging Face or IPFS and help host open weights.">
 <meta property="og:title" content="Open weights · repo.ing">
 <meta property="og:description" content="Find a model. Download one GGUF file. Run it on your hardware.">
 <meta property="og:type" content="website">
 <title>Open weights · repo.ing</title>
 <link rel="icon" type="image/webp" href="assets/brand-cat.webp">
 <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="catalog.css">
-<script defer src="catalog.js"></script>
+<link rel="stylesheet" href="catalog.css?v=2">
+<link rel="stylesheet" href="ipfs.css">
+<script type="module" src="catalog.js?v=2"></script>
 </head>
 <body>
 <a class="skip" href="#models">Skip to models</a>
@@ -23,6 +24,7 @@
   <nav aria-label="Library">
    <button id="all" aria-pressed="true" type="button">Models</button>
    <button id="saved" aria-pressed="false" type="button"><i data-icon="bookmark"></i>Saved<span id="savedCount" hidden></span></button>
+   <a href="#host" id="helpHost"><i data-icon="drive"></i>Help host</a>
   </nav>
   <div class="links">
    <button id="guide" type="button" aria-label="How to run a model"><i data-icon="book"></i><span>How to run</span></button>
@@ -32,10 +34,11 @@
  </div>
 </header>
 <main class="wrap">
+ <div id="library">
  <div class="hero">
   <div class="intro">
    <h1>Open <span>weights.</span></h1>
-   <p>Download AI models as single GGUF files. No sign-in required.</p>
+   <p>Download GGUF files from Hugging Face or IPFS. No sign-in required.</p>
    <div class="search">
     <i data-icon="search"></i>
     <input type="search" id="query" aria-label="Search by model or publisher" placeholder="Search by model or publisher" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="120">
@@ -53,6 +56,7 @@
     <button type="button" aria-pressed="false" data-kind="Reasoning"><i data-icon="brain"></i>Reasoning</button>
     <button type="button" aria-pressed="false" data-kind="Code"><i data-icon="code"></i>Code</button>
     <button type="button" aria-pressed="false" data-kind="General"><i data-icon="layers"></i>General</button>
+    <button type="button" id="ipfsFilter" aria-pressed="false" data-kind="IPFS" hidden><i data-icon="cube"></i>IPFS</button>
    </div>
    <div class="tools">
     <label class="select">
@@ -81,11 +85,41 @@
   <noscript>Enable JavaScript to browse models, or view the <a href="models.json">file catalog</a>.</noscript>
   <aside id="empty" hidden><i data-icon="search"></i><h2></h2><p></p><button type="button">Show all models</button></aside>
  </section>
+ </div>
+ <section id="hosting" aria-labelledby="hostTitle" hidden>
+  <div class="hero">
+   <div class="intro">
+    <h1 id="hostTitle">Keep models <span>online.</span></h1>
+    <p>Share open weights over IPFS. You need spare disk space, bandwidth and a computer you can leave on. No GPU required.</p>
+   </div>
+   <img class="art" alt="" width="600" height="270" src="assets/stack.svg">
+  </div>
+  <div id="planner" hidden>
+   <section aria-labelledby="choose">
+    <div class="hostHeading"><h2 id="choose">Choose models</h2><button id="clearBundles" type="button">Clear selection</button></div>
+    <div id="bundles"></div>
+   </section>
+   <aside aria-labelledby="capacity">
+    <h2 id="capacity">Storage budget</h2>
+    <div id="budgets" role="group" aria-label="Select the smallest bundles that fit"></div>
+    <div id="usage" aria-live="polite">
+     <div><strong id="used"></strong> <span id="limit"></span></div>
+     <progress id="bar" aria-label="Storage used"></progress>
+     <p id="hostStatus"></p>
+    </div>
+    <p class="hint">Choose a budget to select the smallest bundles that fit. Sizes include licenses and manifests. Leave extra space for IPFS overhead.</p>
+    <button id="review" type="button" class="download">Review pin commands <i data-icon="arrow"></i></button>
+    <small>Nothing downloads until you run the commands.</small>
+   </aside>
+  </div>
+  <p id="hostError" role="status">Loading model bundles…</p>
+  <p class="hostSource">Model folders from <a href="https://6529.io/ai/models/pinned" target="_blank" rel="noopener noreferrer">6529’s IPFS registry <i data-icon="external"></i></a> · <a href="https://docs.ipfs.tech/how-to/pin-files/" target="_blank" rel="noopener noreferrer">How pinning works <i data-icon="external"></i></a></p>
+ </section>
 </main>
 <footer class="wrap">
  <div><a href="https://repo.ing/" class="brand"><img alt="" width="25" height="25" src="assets/brand-cat.webp"><span>repo.<b>ing</b></span></a>
- <p>Files are hosted on Hugging Face. Check each model’s license before use.</p></div>
- <div><a href="https://github.com/New1Direction/OPW/blob/main/docs/models.json">Catalog data</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices</a></div>
+ <p>Check each model’s license before use or redistribution.</p></div>
+ <div><a href="#ipfs">IPFS downloads</a><a href="https://github.com/New1Direction/OPW/blob/main/docs/models.json">Catalog data</a><a href="https://github.com/New1Direction/OPW/blob/main/THIRD_PARTY.txt">Notices</a></div>
 </footer>
 <dialog id="modal" aria-labelledby="modalTitle">
  <div class="panel">
@@ -100,7 +134,7 @@
  <p>GGUF packages model weights and configuration in a single file. You need a compatible app to use it.</p>
  <ol>
   <li><b>Choose a file</b><p>Start with the suggested version. Q4 uses roughly four bits per weight, while Q8 keeps more precision and usually needs more memory. File size is disk space. Allow additional memory for the app and your conversation.</p></li>
-  <li><b>Download and verify</b><p>The download button gets the selected file directly from Hugging Face. Open a model’s details to check the uploader, license and SHA-256 checksum. Some builds come from community contributors.</p></li>
+  <li><b>Download and verify</b><p>Download gets the selected file from Hugging Face. Choose IPFS on supported files to use a public gateway or your own IPFS node. Open a model’s details to check the uploader, license and SHA-256 checksum. Some builds come from community contributors.</p></li>
   <li><b>Open it locally</b><p>Use an up-to-date GGUF runtime that supports the model. With <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noopener noreferrer">llama.cpp</a> installed, open a terminal in your downloads folder and replace the example filename below.</p>
   <code>llama-cli -m "model.gguf"</code></li>
  </ol>

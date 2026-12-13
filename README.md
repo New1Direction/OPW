@@ -2,9 +2,19 @@
 
 **[Browse the model library](https://new1direction.github.io/OPW/)**
 
-Pick a text model, select a GGUF file and use **Download** to retrieve it directly from Hugging Face. Search by model or publisher, filter by file size or task, and save models in your browser. Opening the catalog never requests any weights. The site has no account system. Hugging Face serves the file and receives the download request.
+Pick a text model, select a GGUF file and use **Download** to retrieve it directly from Hugging Face. Search by model or publisher, filter by file size or task, and save models in your browser. Opening the catalog never requests weights. The site has no account system.
 
 Select a model name to see its original repository, GGUF uploader, license, pinned revision, SHA-256 digest and resumable curl command. Some GGUF files come from community contributors. File size refers to disk space. Check runtime compatibility, memory needs and license terms before use.
+
+### [Download via IPFS](https://new1direction.github.io/OPW/#ipfs)
+
+Use the **IPFS** filter to show only matching builds. **Get via IPFS** opens the file’s content ID, SHA-256 digest, public Filebase gateway download, and a command for [Kubo](https://docs.ipfs.tech/install/command-line/). The gateway sees your IP address and which file you request. If a large download stalls or hits a limit, use the Hugging Face link in the same dialog. Check the file’s SHA-256 before opening it.
+
+### [Help host](https://new1direction.github.io/OPW/#host)
+
+Choose a storage budget or select models individually. Review each license, manifest and pair of pin commands before running them on your own IPFS node. The site never runs the commands. Pinning downloads the whole folder, including notices and supporting files, plus the manifest. Allow extra space for IPFS overhead. Leave your node online to serve other people. This uses upload bandwidth and can [expose your IP address, peer ID and content IDs](https://docs.ipfs.tech/concepts/privacy-and-encryption/). No GPU is required.
+
+The [6529 registry](https://6529.io/ai/models/pinned) supplies the identifiers. [Our snapshot](docs/ipfs.json) covers five Apache 2.0 bundles with exact GGUF matches by filename, size and published SHA-256. A CID identifies content and does not guarantee a peer is available.
 
 ### Check or update the catalog
 
@@ -13,10 +23,15 @@ Edit [models.json](docs/models.json) using existing entries as examples. Each fi
 ```sh
 python3 -B scripts/check-models.py
 python3 -B scripts/check-models.py --online
+python3 -B scripts/check-ipfs.py
+python3 -B scripts/check-ipfs.py --online
+./node_modules/.bin/playwright test --config e2e/catalog.config.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
 The online check reads Hugging Face repository metadata and makes anonymous HEAD requests through the download redirects. It compares sizes and published hashes without transferring or executing weights. For independent verification after downloading, use `shasum -a 256 "model.gguf"` on macOS or `sha256sum "model.gguf"` on Linux and compare all 64 hexadecimal characters.
+
+The IPFS check compares the reviewed snapshot against the catalog. Its online mode also checks a pinned 6529 registry revision, manifest digests, license metadata and CID table. It never fetches weight files. Regenerate the reviewed snapshot with `python3 -B scripts/check-ipfs.py --online --write`. When adding a bundle, review pinning rights and update the allowlist, registry revision and snapshot hashes in the checker and [IPFS module](docs/ipfs.js) together. The browser tests use local Chromium with external requests blocked.
 
 ## Weightlink v2 · Separate protocol preview
 

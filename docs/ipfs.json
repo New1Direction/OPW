@@ -1,0 +1,52 @@
+[
+  {
+    "id": "smollm2-360m",
+    "name": "smollm2-360m",
+    "sha256": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+    "bytes": 386404992,
+    "cid": "bafybeifo72ngsdwff7sgjx3c7di2u72yd3y27f5mdtmlenj27maqwikaca",
+    "folder": "bafybeicj7aeryleq4tljjexpyq42bqfyua7bonzxlw7dtkbofqqa33nioi",
+    "manifest": "bafkreidkay6u7xns7sgw7rzjf3cmieyqd4ytyfguyeunj4k6x73xmnfbrm",
+    "total": 386425441
+  },
+  {
+    "id": "qwen2-5-coder-1-5b",
+    "name": "qwen2.5-coder-1.5b",
+    "sha256": "507de59046601282ba768a9789900e6ccf60ed93ddf346730b7c68eb0715bc47",
+    "bytes": 1894532160,
+    "cid": "bafybeifwnxzreys7op5ografdfn7kzuwzcyychlvicpw6wjx2nk4fr5bne",
+    "folder": "bafybeihpo73t77gsdkzztab5rdoxsbnybpw3iq24sk4vkacgtgckwxhzfm",
+    "manifest": "bafkreicjjzlr45adu742x3xcbqnfhrupwtru7tmrsb7yfnyobyzqlu7aam",
+    "total": 1894545035
+  },
+  {
+    "id": "gemma-4-12b",
+    "name": "gemma-4-12b",
+    "sha256": "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b",
+    "bytes": 6975879296,
+    "cid": "bafybeid6oc4tnqtn7eowpoi5isxyyk2dvlrnr7qcxdfgaitxf2dfpdhb4i",
+    "folder": "bafybeieolhlzun5vu2v5sfy62u6ufozffxh5hg5w3suofhbfwtxxiwuyl4",
+    "manifest": "bafkreia5j3ez3kmprz4lrfqgbmjxtxoo5rmyugxtnqfp4zmg7bggh64oiu",
+    "total": 7151037870
+  },
+  {
+    "id": "granite-4-2-8b",
+    "name": "granite-4.2-8b",
+    "sha256": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
+    "bytes": 9345613952,
+    "cid": "bafybeieps4sqlyeez2p5jkaugl52hw75dwwdipr6zdhiyd6nwd376ruarq",
+    "folder": "bafybeibxa7snh7lighxqupqplxtgd6j22t5ykgpukahlj3pb2dlcm5sl2m",
+    "manifest": "bafkreifp3dblxsmh7oi2f66xdfejs2iqstnfrxntcplaoratp5o54srjty",
+    "total": 9345665670
+  },
+  {
+    "id": "gemma-4-26b",
+    "name": "gemma-4-26b-a4b",
+    "sha256": "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
+    "bytes": 14439363584,
+    "cid": "bafybeiaic2xvggu46reep5sc6azupcxxfxu6srjd7slwnwao4k4elf3hzy",
+    "folder": "bafybeihvjfbnnhgxtransjuzbvggst52nnuyx62urt6s2onjuqenbl4k6m",
+    "manifest": "bafkreic6j4neijpkymkavrn776ycsvrgkk4ftdtrrpq6wsq2nciiak4ede",
+    "total": 15634234701
+  }
+]
