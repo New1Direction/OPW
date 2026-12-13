@@ -1,8 +1,8 @@
-import { setupPool } from "./pool.js";
+import { setupPool } from "./pool.js?v=8";
 import { setupSeeding } from "./seeding.js";
 import { $, icon, el, link, show, copyLine, fileURL } from "./ui.js";
 import { amount, mark, format, indexEntry, buildArchive } from "./archive.js";
-import { buildPlanner } from "./hosting.js?v=7";
+import { buildPlanner } from "./hosting.js?v=8";
 
 const registry="https://github.com/6529-Collections/6529-ai/blob/9f785a1f8e05595afb31355590e784da61d1c5ec/pins/registry/manifests/";
 const pinned="https://6529.io/ai/models/pinned";

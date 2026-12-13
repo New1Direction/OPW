@@ -1,5 +1,5 @@
 repo.ing browser host · Third-party notices
-Bundled for host-session.min.js and pool-wire.min.js. Identical notices are
+Bundled for host-session.min.js, direct.min.js and pool-wire.min.js. Identical notices are
 printed once for the listed packages. For Apache-2.0 OR MIT dependencies,
 this distribution uses the Apache License, Version 2.0.
 

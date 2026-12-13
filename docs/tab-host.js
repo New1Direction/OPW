@@ -1,6 +1,6 @@
 import { $, el, link } from "./ui.js";
 import { amount } from "./archive.js";
-import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js?v=7";
+import { isSupported, cleanIdle, describe, ownSession } from "./host-runtime.js?v=8";
 
 const windowInfo="You can close this catalog tab. Keep the host window open and your device awake.";
 const tabInfo="Keep this tab open to share. Closing it ends the session.";
@@ -10,7 +10,7 @@ const tabInfo="Keep this tab open to share. Closing it ends the session.";
 function separateSession(child,items,bytes,signal,report,pool=false) {
   return new Promise((resolve,reject)=>{
     let port,finished=false;
-    const url=new URL(pool?"host-window.html?v=7":"host-window.html",location.href);
+    const url=new URL(pool?"host-window.html?v=8":"host-window.html",location.href);
     function finish(error) {
       if (finished) return;
       finished=true;
@@ -62,7 +62,7 @@ function separateSession(child,items,bytes,signal,report,pool=false) {
 }
 
 export function openVolunteer(items,bytes,signal,report) {
-  const child=window.open("host-window.html?v=7","_blank","popup,width=445,height=530,resizable=yes,scrollbars=yes");
+  const child=window.open("host-window.html?v=8","_blank","popup,width=445,height=530,resizable=yes,scrollbars=yes");
   if (!child) throw new Error("Host window blocked. Allow pop-ups for this site and try again.");
   return {focus:()=>child.focus(),finished:separateSession(child,items,bytes,signal,report,true)};
 }

@@ -1,0 +1,137 @@
+/* Keep the longer title clear of the illustration and all four destinations visible. */
+#hosting:has(#preservationPanel:not([hidden])) h1{max-width:56%}
+@media(max-width:860px){
+ .hostTabs{gap:2px;justify-content:space-between}
+ .hostTabs a{font-size:14px;gap:5px;padding:11px 7px}
+}
+@media(max-width:715px){
+ .hostTabs svg,#seedTotal{display:none}
+ .hostTabs a{font-size:13px;padding:11px 4px}
+}
+@media(max-width:670px){
+ #hosting:has(#preservationPanel:not([hidden])) h1{max-width:100%}
+}
+@media(max-width:475px){
+ .hostTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);padding:4px;border-radius:12px;gap:4px}
+ .hostTabs a{border:1px solid transparent;border-radius:8px;padding:9px 2px;margin:0}
+ .hostTabs a[aria-current]{border-color:var(--ring);background:var(--tint)}
+}
+
+#preservationPanel{--risk:#ffaaa2;--single:#ffbd85;--double:#ead579}
+.light #preservationPanel{--risk:#b63733;--single:#9a4b0c;--double:#806409}
+#preservationPanel [data-level="0"]{--signal:var(--risk)}
+#preservationPanel [data-level="1"]{--signal:var(--single)}
+#preservationPanel [data-level="2"]{--signal:var(--double)}
+#preservationPanel [data-level="3"]{--signal:var(--green)}
+.preservationHeading,.preservationCount,.preservationActions,.preservationPages,.proofKey{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.preservationHeading{flex-wrap:wrap;gap:6px;margin-bottom:16px}
+#preservationCoverage{font-size:24px;letter-spacing:-.04em}
+#preservationStatus,.preservationAbout,.preservationCount,.preservationActivity,.preservationRow small,.checkEvidence,.preservationPages{color:var(--muted);font-size:13px}
+#preservationStatus:before,.preservationMetric span:before,.preservationLevel:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--signal,var(--dim));margin-right:8px;vertical-align:1px}
+#preservationStatus.online{--signal:var(--green)}
+#preservationSummary,#preservationList{border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+#preservationSummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
+.preservationMetric{padding:16px 21px;display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:1px;font-size:14px;font-weight:600;text-align:left}
+.preservationMetric+.preservationMetric{border-left:1px solid var(--line)}
+.preservationMetric strong{grid-area:1/2/3/3;font:700 32px/1.2 var(--title);letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.preservationMetric small{font-size:13px;color:var(--muted);font-weight:400;padding-left:16px}
+.preservationMetric:focus-visible{outline-offset:-4px}
+.preservationMetric:enabled:hover,.preservationRow:hover{background:var(--raised)}
+.preservationMetric[aria-pressed=true]{box-shadow:inset 0 -3px var(--signal);background:var(--raised)}
+.preservationAbout{margin:11px 0 22px}
+.preservationAbout summary,.checkEvidence summary{cursor:pointer;width:fit-content;padding:3px 0}
+.preservationAbout summary span,.preservationAbout summary::marker,.checkEvidence summary{color:var(--green)}
+.preservationAbout p,.preservationProofs>p{margin-top:8px;line-height:1.55}
+#preservationPanel .hostControls{margin-bottom:12px}
+#preservationPanel .hostControls .search{max-width:none}
+#preservationSearch::-webkit-search-cancel-button{display:block;cursor:pointer}
+.preservationCount{margin-bottom:10px;min-height:22px}
+.preservationCount button,.requestBuild{color:var(--green);font-size:13px}
+.preservationCount button:hover,.requestBuild:hover,.checkEvidence summary:hover,.preservationAbout summary:hover span{text-decoration:underline}
+.preservationRow{display:grid;grid-template-columns:minmax(0,1fr) 150px 147px 212px;align-items:center;column-gap:22px;padding:18px 22px;overflow-wrap:anywhere}
+.preservationRow:first-child{border-radius:15px 15px 0 0}
+.preservationRow:last-child{border-radius:0 0 15px 15px}
+.preservationRow+.preservationRow{border-top:1px solid var(--line)}
+.preservationRow h3{font:700 18px/1.25 var(--title);letter-spacing:-.03em}
+.preservationRow h3 a{display:inline}
+.preservationRow h3 a:hover{color:var(--green)}
+.preservationRow .logo{width:42px;height:42px}
+.preservationRow small{display:block;margin-top:3px}
+.preservationLevel{font-size:14px;color:var(--signal,var(--muted));font-weight:600}
+.preservationHealth small{padding-left:16px}
+.preservationActions{justify-content:end;gap:18px}
+.requestBuild,.checkPeer{white-space:nowrap;font-weight:600;min-height:38px;gap:5px}
+.requestBuild svg{width:15px;height:15px}
+.checkPeer,.preservationPages button{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:0 13px;font-size:13px;color:var(--fg)}
+.checkPeer{background:var(--mint);color:var(--action);border-color:transparent}
+.checkPeer:hover{background:#a4f5c8}
+.checkEvidence{grid-column:1/-1;margin:6px 0 0 55px;min-width:0}
+.preservationProofs{padding:0 16px 12px;margin-top:7px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.proofEntry{border-bottom:1px solid var(--line);padding:13px 0;line-height:1.75}
+.proofKey{justify-content:start;flex-wrap:wrap;gap:4px}
+.proofKey .checkPeer{margin-left:auto}
+.preservationProofs code{color:var(--fg)}
+.preservationPages{justify-content:center;margin:22px 0;gap:16px}
+.preservationPages button{height:40px;font-weight:600}
+.preservationPages button:hover:enabled{border-color:var(--green)}
+
+@media(max-width:1050px){
+ .preservationMetric{padding:14px 16px}
+ .preservationMetric small{grid-column:1/-1}
+ .preservationMetric strong{grid-row:1}
+}
+@media(max-width:1000px){
+ .preservationRow{padding:16px;column-gap:14px;grid-template-columns:minmax(0,1fr) 126px 130px 190px}
+ .preservationRow .identity,.preservationActions{gap:10px}
+ .preservationRow h3{font-size:16px}
+ .preservationRow small,.preservationActivity{font-size:12px}
+ .checkEvidence{margin-left:52px}
+ .checkPeer{padding:0 10px}
+}
+@media(max-width:850px){
+ .preservationMetric{display:flex;flex-direction:column;align-items:start;gap:3px}
+ .preservationMetric strong{font-size:28px;order:2}
+ .preservationMetric small{order:3;padding:0}
+ .preservationRow{grid-template-columns:minmax(0,1fr) 126px 190px}
+ .preservationActivity{grid-column:1;grid-row:2;margin:3px 0 0 52px}
+ .preservationActivity small{display:inline;margin-left:4px}
+ .preservationActions{grid-column:3;grid-row:1/3}
+ .preservationHealth{grid-column:2;grid-row:1/3}
+}
+@media(max-width:670px){
+ #preservationCoverage{font-size:21px}
+ .preservationHeading{margin-bottom:11px}
+ #preservationSummary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .preservationMetric{display:grid;gap:2px 5px;padding:13px}
+ .preservationMetric:nth-child(3){border-left:0}
+ .preservationMetric:nth-child(n+3){border-top:1px solid var(--line)}
+ .preservationMetric small{padding-left:16px;font-size:12px}
+ .preservationMetric strong{font-size:25px}
+ .preservationAbout{margin:9px 0 14px}
+ .preservationRow{grid-template-columns:minmax(0,1fr) auto;padding:14px;gap:10px}
+ .preservationRow .logo{width:36px;height:36px}
+ .preservationRow .logo img{max-width:27px}
+ .preservationRow .identity{grid-column:1/-1}
+ .preservationHealth{grid-column:1;grid-row:2}
+ .preservationActivity{grid-column:2;grid-row:2;text-align:right;margin:0}
+ .preservationActivity small{display:block}
+ .preservationActions{grid-column:1/-1;grid-row:3;border-top:1px solid var(--line);padding-top:9px;justify-content:space-between}
+ .checkEvidence{margin:0}
+ .preservationPages{gap:10px}
+ .preservationPages button{padding:0 9px}
+}
+@media(max-width:430px){
+ .preservationMetric{padding:11px 9px;font-size:13px}
+ .preservationMetric strong{font-size:22px}
+ .preservationMetric span:before{width:7px;height:7px;margin-right:5px}
+ .preservationMetric small{padding-left:12px}
+ #preservationPanel .hostControls{gap:6px}
+ #preservationPanel .hostControls .search{padding:0 8px;gap:6px}
+ #preservationSearch{font-size:13px}
+}
+@media(max-width:370px){
+ .preservationMetric{display:flex}
+ .preservationMetric small{padding-left:0}
+ #preservationPanel .hostControls{flex-direction:column;align-items:stretch}
+ #preservationPanel .hostControls .search,#hosting #preservationFilter{width:100%;flex:auto;max-width:none}
+}

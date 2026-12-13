@@ -523,3 +523,11 @@ body:has(#hosting:not([hidden]) #ipfsPanel:not([hidden]) #planner:not([hidden]))
 @media(max-width:360px){
  .hostTabs a{font-size:12px;padding:10px 1px}
 }
+#checkInfo{color:var(--green);font-size:13px;line-height:1.45;margin:14px 0}
+#checkProgress{width:100%;height:9px;accent-color:var(--green);margin-top:16px}
+#startCheck{width:100%;margin-top:18px}
+#checkResult{overflow-wrap:anywhere}
+#panelBody>#checkResult.problem{color:#ffbf9a}
+.light #panelBody>#checkResult.problem{color:#a7340b}
+.checkLicenses{font-size:14px;overflow-wrap:anywhere}
+.checkLicenses summary{cursor:pointer;color:var(--green);margin-bottom:6px}

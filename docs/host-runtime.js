@@ -1,7 +1,7 @@
 import { $ } from "./ui.js";
 import { amount } from "./archive.js";
 
-const db="repo.ing.ipfs.session.v1";
+export const db="repo.ing.ipfs.session.v1";
 const lock="repo.ing.ipfs.host";
 export const isSupported=()=>window.isSecureContext && navigator.locks && window.indexedDB &&
   navigator.storage?.estimate && window.RTCPeerConnection && window.AbortSignal?.any;
@@ -113,7 +113,7 @@ export function cleanIdle() {
 
 // Reserve storage exclusively even while waiting. In pool mode the callback
 // returns one catalog-approved job or null if the user stopped volunteering.
-export async function ownSession(items,bytes,signal,report,assign) {
+export async function ownSession(items,bytes,signal,report,assign,stopChecks) {
   await navigator.locks.request(lock,{ifAvailable:true},async lease=>{
     if (!lease) throw new Error("Another tab or window is hosting. Stop that session before starting a new one.");
     await clearDatabase();
@@ -132,6 +132,15 @@ export async function ownSession(items,bytes,signal,report,assign) {
       }
       if (!signal.aborted) await session(items,signal,report);
     }
-    finally { await clearDatabase(); }
+    finally { await stopChecks?.(); await clearDatabase(); }
+  });
+}
+
+// Prevent a profile that is hosting from acting as its own verifier.
+// This does not prove that two different profiles have different owners.
+export function checkLease(run) {
+  return navigator.locks.request(lock,{ifAvailable:true},lease=>{
+    if (!lease) throw new Error("This browser is hosting or checking a build. Use a separate device.");
+    return run();
   });
 }

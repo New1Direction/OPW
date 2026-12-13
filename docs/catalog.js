@@ -1,5 +1,5 @@
 import { $, icon, icons, el, link, button, logo, fileSize, fileURL, show, copyLine } from "./ui.js";
-import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=7";
+import { prepareIPFS, ipfsButton, mirrorFor } from "./ipfs.js?v=8";
 
 icons(document);
 const storage = {
@@ -140,21 +140,24 @@ function render() {
 }
 function route() {
   const section=location.hash.split("/")[0];
-  const pool=section==="#pool",seeding=section==="#seed",hosting=section==="#host" || seeding || pool,archive=location.hash==="#ipfs";
+  const dashboard=section==="#preservation";
+  const pool=section==="#pool",seeding=section==="#seed",hosting=section==="#host" || seeding || pool || dashboard,archive=location.hash==="#ipfs";
   $("poolPanel").hidden=!pool;
+  $("preservationPanel").hidden=!dashboard;
   $("seedPanel").hidden=!seeding;
-  $("ipfsPanel").hidden=seeding || pool;
-  for (const tab of ["torrentTab","ipfsTab","poolTab"]) $(tab).removeAttribute("aria-current");
-  $(pool?"poolTab":seeding?"torrentTab":"ipfsTab").setAttribute("aria-current","page");
-  $("hostTitle").replaceChildren(pool?"Community ":"Keep models ",el("span","",pool?"pool.":"online."));
-  $("hostSubtitle").textContent=pool?"Request a model or lend storage to keep a copy online. No account or GPU needed.":
+  $("ipfsPanel").hidden=seeding || pool || dashboard;
+  for (const tab of ["torrentTab","ipfsTab","poolTab","preservationTab"]) $(tab).removeAttribute("aria-current");
+  $(dashboard?"preservationTab":pool?"poolTab":seeding?"torrentTab":"ipfsTab").setAttribute("aria-current","page");
+  $("hostTitle").replaceChildren(dashboard?"Preservation ":pool?"Community ":"Keep models ",el("span","",dashboard?"dashboard.":pool?"pool.":"online."));
+  $("hostSubtitle").textContent=dashboard?"See which models the community has retrieved in full.":
+    pool?"Request a model or lend storage to keep a copy online. No account or GPU needed.":
     "Share models over IPFS from your browser or seed them with a torrent app. No account or GPU needed.";
   $("modal").close();
   $("hosting").hidden=!hosting;
   $("library").hidden=hosting || archive;
   $("archive").hidden=!archive;
   const skip=document.querySelector(".skip");
-  skip.textContent=hosting?"Skip to bundles":"Skip to models";
+  skip.textContent=dashboard?"Skip to preservation":hosting?"Skip to bundles":"Skip to models";
   skip.onclick=event=>{
     event.preventDefault();
     const target=hosting?$("hosting"):archive?$("archive"):$("models");
@@ -166,7 +169,7 @@ function route() {
   else $("helpHost").removeAttribute("aria-current");
   if (archive) $("archiveNav").setAttribute("aria-current","page");
   else $("archiveNav").removeAttribute("aria-current");
-  document.title=(pool?"Community pool":seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
+  document.title=(dashboard?"Preservation dashboard":pool?"Community pool":seeding?"Torrent seeding":hosting?"Help host":archive?"IPFS archive":"Open weights")+" · repo.ing";
   if (models.length) render();
   if (location.hash!=="#models") window.scrollTo(0,0);
 }
@@ -176,7 +179,10 @@ function reset(only=onlySaved) {
   onlySaved=only;
   $("query").value="";
   $("size").value="0";
-  if ($("library").hidden) history.pushState(null,"",location.pathname+location.search);
+  if ($("library").hidden) {
+    history.pushState(null,"",location.pathname+location.search);
+    window.dispatchEvent(new Event("libraryreset"));
+  }
   route();
 }
 $("query").oninput=render;
@@ -195,6 +201,7 @@ for (const id of ["grid","list"]) $(id).onclick=()=>{view=id;storage.write("view
 document.addEventListener("keydown",e=>{
   if (e.key==="/" && !e.ctrlKey && !e.metaKey && !e.altKey && !$("modal").open && e.target.tagName!=="INPUT") {
     e.preventDefault();
+    if (!$("preservationPanel").hidden) return $("preservationSearch")?.focus();
     if (!$("hosting").hidden && !$("seedPanel").hidden) return;
     if (!$("hosting").hidden && !$("poolPanel").hidden) return $("poolModel").focus();
     $(!$("library").hidden?"query":!$("archive").hidden?"archiveQuery":"hostQuery").focus();
@@ -253,6 +260,7 @@ load();
 prepareIPFS().then(()=>{
   if (models.length) render();
 }).catch(()=>{
+  $("preservationPanel").textContent="Registry unavailable. Refresh to try again.";
   $("poolState").textContent="Registry unavailable. Refresh to try again.";
   $("seedState").textContent="Registry unavailable. Refresh to try again.";
   for (const id of ["hostError","archiveError"]) {

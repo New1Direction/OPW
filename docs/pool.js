@@ -1,9 +1,13 @@
 import { $, el, link } from "./ui.js";
 import { amount, mark, format } from "./archive.js";
-import { isSupported } from "./host-runtime.js?v=7";
-import { openVolunteer } from "./tab-host.js?v=7";
+import { isSupported } from "./host-runtime.js?v=8";
+import { openVolunteer } from "./tab-host.js?v=8";
 import { eligible, budgets, sizeOf } from "./pool-plan.js";
 
+import { createDashboard } from "./preservation-view.js?v=8";
+import { inspectPeer } from "./check-dialog.js?v=8";
+
+const dashboard=()=>location.hash.split("/")[0]==="#preservation";
 const inPool=()=>location.hash.split("/")[0]==="#pool";
 const plural=(n,what)=>n+" "+what+(n===1?"":"s");
 const modelLink=item=>{
@@ -19,7 +23,7 @@ function result(id,message,bad=false) {
   p.classList.toggle("problem",bad);
 }
 
-function renderQueue({online,ready,requests,reports},items) {
+function renderQueue({online,ready,requests,reports,receipts=[]},items) {
   const status=$("poolStatus"),queue=$("poolQueue");
   status.classList.toggle("online",ready>0);
   status.textContent=ready?plural(ready,"relay")+" connected":online?"Syncing queue…":"Connecting to relays…";
@@ -42,6 +46,12 @@ function renderQueue({online,ready,requests,reports},items) {
     const title=el("div","",modelLink(item),el("small","",item.publisher+" · "+format(item)));
     const row=el("article","poolRow",el("div","poolIdentity",mark(item),title),
       el("span","poolSize",amount(sizeOf(item))),el("span","poolLabel",label));
+    const checks=receipts.filter(r=>r.name===name);
+    if (checks.length || reports.some(r=>r.name===name && r.checkable)) {
+      const action=el("a","",checks.length?plural(checks.length,"checked host")+" →":"Check host →");
+      action.href="#preservation/"+name;
+      title.append(action);
+    }
     row.dataset.name=name;
     rows.push(row);
   }
@@ -56,6 +66,19 @@ export function setupPool(entries) {
   const items=new Map(catalog.map(e=>[e.name,e]));
   const model=$("poolModel"),request=$("requestModel"),budget=$("poolBudget"),join=$("volunteerStorage");
   let wire,starting=false,pending=false,host,controller;
+  const renderDashboard=createDashboard(catalog,(e,r)=>{if (wire && dashboard()) inspectPeer(catalog,e,r,wire);});
+  const empty={online:0,ready:0,requests:[],reports:[],receipts:[]};
+  let snapshot=empty;
+  function render(data) {
+    snapshot=data;
+    if (dashboard()) renderDashboard(data,location.hash.split("/").slice(1).join("/"));
+    if (inPool()) renderQueue(data,items);
+  }
+  function disconnect() {
+    wire?.close();
+    wire=null;
+    snapshot=empty;
+  }
   for (const e of catalog) model.add(new Option(e.title+" · "+format(e)+" · "+amount(sizeOf(e)),e.name));
   for (const bytes of budgets) budget.add(new Option(amount(bytes),String(bytes)));
   model.disabled=budget.disabled=false;
@@ -81,28 +104,33 @@ export function setupPool(entries) {
   budget.onchange=updateLimit;
   updateLimit();
   async function route() {
-    if (!inPool()) {
-      if (!pending) { wire?.close(); wire=null; }
+    if (!inPool() && !dashboard()) {
+      if (!pending) disconnect();
       return;
     }
-    const [,name,...extra]=location.hash.split("/");
-    if (name!==undefined) model.value=extra.length?"":name;
-    else if (!model.value) model.selectedIndex=0;
-    if (!pending) selectModel();
+    render(snapshot);
+    if (inPool()) {
+      const [,name,...extra]=location.hash.split("/");
+      if (name!==undefined) model.value=extra.length?"":name;
+      else if (!model.value) model.selectedIndex=0;
+      if (!pending) selectModel();
+    }
     if (wire || starting) return;
     starting=true;
     try {
-      const {connectPool}=await import("./pool-wire.min.js");
-      if (!inPool()) return;
-      wire=connectPool([...items.keys()],snapshot=>renderQueue(snapshot,items));
+      const {connectPool}=await import("./pool-wire.min.js?v=8");
+      if (!inPool() && !dashboard()) return;
+      wire=connectPool([...items.keys()],render,{catalog});
       request.disabled=!items.has(model.value);
     } catch {
+      $("preservationStatus").textContent="Unavailable · Refresh to retry";
       $("poolStatus").textContent="Unavailable";
       result("poolState","Couldn’t load the pool. Refresh to retry or use IPFS hosting.",true);
     } finally {starting=false;}
   }
   window.addEventListener("hashchange",route);
-  window.addEventListener("pagehide",()=>{wire?.close();wire=null;});
+  window.addEventListener("libraryreset",route);
+  window.addEventListener("pagehide",disconnect);
   window.addEventListener("pageshow",event=>{if (event.persisted) route();});
   route();
 
@@ -120,7 +148,7 @@ export function setupPool(entries) {
     } finally {
       pending=model.disabled=false;
       request.disabled=!items.has(model.value) || !wire;
-      if (!inPool()) {wire?.close();wire=null;}
+      if (!inPool() && !dashboard()) disconnect();
     }
   };
 

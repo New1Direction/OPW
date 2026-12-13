@@ -26,6 +26,25 @@ The queue prefers requests without a recent host report and then older requests.
 
 A volunteer reports waiting, copying, local verification or IPFS announcements. Reports are renewed every two minutes and expire after five minutes without renewal. Signatures authenticate the report’s author key only. They cannot prove the user is unique, the model is retrievable, or the volunteer will keep it online. The pool offers no replication guarantee. Signed spam and dishonest reports remain possible. The browser treats reports as hints, bounds event sizes and verification work, and uses a single storage lock.
 
+### [Preservation dashboard](https://new1direction.github.io/OPW/#preservation)
+
+Browse 269 public builds, filter by **Ready to check** or **In queue**, or open a [specific build](https://new1direction.github.io/OPW/#preservation/yolos-tiny). Browsing reads relay metadata only. A volunteer who has finished local checks can answer one direct retrieval at a time while the host window stays open. This can consume the full folder’s worth of upload bandwidth on each check.
+
+On a separate device choose **Check host**, review the size and licenses, then **Download & check**. This transfers the entire folder, including sibling files and notices, plus the selected manifest. The [verifier](browser-host/retrieval.js) checks each IPFS block, the folder layout, paths, lengths and whole-file SHA-256 digests. It discards the bytes as it goes. The [direct channel](browser-host/channel.js) reads only the selected host’s local blockstore. It never falls back to a gateway, another peer or a verifier cache. Closing the dialog cancels the transfer. Local checks, aborted transfers and failures earn no coverage.
+
+| Pool status | Active host keys with a recent full check |
+| --- | --- |
+| At risk | 0 |
+| Vulnerable | 1 |
+| Replicated | 2 |
+| Resilient | 3 or more |
+
+**What counts.** Both session keys sign a [receipt](browser-host/proof.js) bound to the two parties, a fresh challenge, the catalog build, folder and manifest CIDs, expected byte and block totals and completion time. Clients verify both signatures and deduplicate by build and host. Receipts count for up to 24 hours with a matching current host report. Stopping or missing a five-minute renewal window removes the host from coverage. A fully disconnected dashboard shows unavailable coverage. Relay retention, delivery, query limits and filtering can affect the counts.
+
+**Limits.** A browser profile cannot host and verify concurrently. One person can still control several keys or fabricate a report using cooperating signers. A receipt records their claim about a past transfer. It cannot establish distinct owners, durable storage, reachability over general IPFS or availability after the host stops. These ratings describe this pool only.
+
+**Privacy.** The [connection setup](browser-host/mailbox.js) encrypts WebRTC offers and answers for the addressed session over the pool relays. Session keys, timing, model identifiers and successful receipts are public. WebRTC peers and the Cloudflare STUN service can see IP addresses. There is no TURN fallback, so some network pairs cannot connect. No account, paid backend or automatic model downloads are needed to view coverage.
+
 ### [Help host](https://new1direction.github.io/OPW/#host)
 
 Click **Start hosting** to share the default 26 MB folder, or select other builds first. With **Host window** selected, wait for the message that you can close the catalog tab. The small window now owns the download, storage and IPFS connection. You can minimize it. Leave that window open and your device awake. No installation, terminal, GPU or account is needed.
@@ -42,13 +61,15 @@ In either browser mode, the browser fetches manifests from GitHub and files from
 
 **Advanced · Kubo pin commands** is also available for people running the command-line client. All public entries need about **5.88 TB** before overhead, with 203 distinct folders and 269 manifests. Shared folders count once. Actual disk usage depends on block sharing and IPFS settings.
 
-To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test closes the catalog before retrieving synthetic blocks from the host window over loopback. Pool tests exchange signed messages through in-memory relays and use synthetic files. No test publishes a real request.
+To rebuild the browser client, install the repository’s test dependencies and Playwright Chromium first, then run the following from the repository root. The peer test closes the catalog before retrieving synthetic blocks from the host window over loopback. Pool tests exchange signed messages through in-memory relays and use synthetic files. The browser suite runs a complete 26,001,684-byte synthetic WebRTC transfer, checks the receipt in a third profile, and exercises cancellation, corruption and stop. No test publishes a real request.
 
 ```sh
 cd browser-host
 npm ci --ignore-scripts
 npm run build
 npm test
+cd ..
+node_modules/.bin/playwright test -c e2e/catalog.config.mjs
 ```
 
 ### [Seed with a torrent app](https://new1direction.github.io/OPW/#seed)

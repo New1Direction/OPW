@@ -18,6 +18,7 @@ function network() {
   const logs=new Map(),subscriptions=new Map(),published=[],connections=[];
   const send=(ws,...parts)=>ws.send(JSON.stringify(parts));
   function deliver(ws,sub,filter,event) {
+    if (filter["#p"] && !event.tags.some(([k,v])=>k==="p" && filter["#p"].includes(v))) return;
     if (!filter.kinds.includes(event.kind) || filter.since>event.created_at) return;
     if (!event.tags.some(([k,v])=>k==="t" && filter["#t"].includes(v))) return;
     send(ws,"EVENT",sub,event);
@@ -31,15 +32,17 @@ function network() {
       const room=url.origin;
       if (!logs.has(room)) logs.set(room,new Map());
       const log=logs.get(room);
+      const active=new Map();
+      subscriptions.set(ws,active);
       ws.onClose(()=>subscriptions.delete(ws));
       ws.onMessage(message=>{
         const [action,arg,filter]=JSON.parse(message);
         if (action==="REQ") {
-          subscriptions.set(ws,{room,sub:arg,filter});
+          active.set(arg,{room,sub:arg,filter});
           for (const event of log.values()) deliver(ws,arg,filter,event);
           send(ws,"EOSE",arg);
         }
-        if (action==="CLOSE") subscriptions.delete(ws);
+        if (action==="CLOSE") active.delete(arg);
         if (action!=="EVENT") return;
         const {id,pubkey,created_at,kind,tags,content,sig}=arg;
         const signed=JSON.stringify([0,pubkey,created_at,kind,tags,content]);
@@ -54,7 +57,7 @@ function network() {
         }
         log.set(id,arg);
         send(ws,"OK",id,true,"");
-        for (const [peer,s] of subscriptions) {
+        for (const [peer,subs] of subscriptions) for (const s of subs.values()) {
           if (s.room===room) deliver(peer,s.sub,s.filter,arg);
         }
       });
@@ -66,32 +69,46 @@ function network() {
 const test=base.extend({
   pool:async({browser,baseURL},use)=>{
     const relay=network(),contexts=[],blocked=[],downloads=[];
-    async function visit(path="/#pool") {
+    async function visit(path="/#pool",direct=false,large=false) {
+      let data=payload,sample=fixture,json=body,app=client;
+      if (large) {
+        // Same logical size as the smallest eligible build. Every byte of
+        // the synthetic binary is 0xa5. Only the local host gets this file.
+        data=null;
+        const bytes=26_001_670;
+        sample={...fixture,folder:"bafybeibxrkdarpaf7ogxjxkvi2ypnlfdfd5cdefr4zui2kkxptiizrksti",
+          folderBytes:bytes+readme.length,files:[{...fixture.files[0],bytes,
+            sha256:"d3f63ea5fe39a067e7bf4c526b9ca9761d180dfcea31d4029d90b11bc2349892",
+            cid:"bafybeidowuatbm7smudvwavdbyawfmfz35qdpjuel6tcx6xs26yzme5qf4"},fixture.files[1]]};
+        json=JSON.stringify(registry.map(e=>e.name===fixture.name?{...e,...sample,size:sample.folderBytes}:e));
+        app=client.replace(integrity,"sha256-"+createHash("sha256").update(json).digest("base64"));
+      }
       const context=await browser.newContext({baseURL,acceptDownloads:false,serviceWorkers:"block"});
       contexts.push(context);
       // Intercept all windows, including the first requests made by a popup.
-      // No external WebSocket, gateway, DNS or ICE connection is allowed.
+      // All relays and HTTP sources are intercepted. Direct tests use real
+      // RTCDataChannels between local browser contexts with STUN disabled.
       await context.routeWebSocket("**/*",relay.connect);
-      await context.addInitScript(()=>{
+      await context.addInitScript(direct=>{
         window.RTCPeerConnection=class extends RTCPeerConnection {
           constructor(config) { super({...config,iceServers:[]}); }
-          setRemoteDescription() { return Promise.reject(new Error("Offline test")); }
+          setRemoteDescription(d) { return direct && top===self ? super.setRemoteDescription(d) : Promise.reject(new Error("Offline test")); }
         };
-      });
-      const files=new Map([["fixture.json","{}"],["README.txt",readme],["fixture.bin",payload]]);
+      },direct);
+      const files=new Map([["fixture.json","{}"],["README.txt",readme],["fixture.bin",data]]);
       await context.route("**/*",r=>{
         const {origin,pathname}=new URL(r.request().url());
         if (origin===baseURL) {
-          if (pathname==="/ipfs.js") return r.fulfill({contentType:"text/javascript",body:client});
-          if (pathname==="/ipfs.json") return r.fulfill({contentType:"application/json",body});
+          if (pathname==="/ipfs.js") return r.fulfill({contentType:"text/javascript",body:app});
+          if (pathname==="/ipfs.json") return r.fulfill({contentType:"application/json",body:json});
           return r.continue();
         }
         if (["https://dns.google","https://cloudflare-dns.com","https://delegated-ipfs.dev"].includes(origin)) return r.abort();
         const name=pathname.split("/").at(-1);
         if (files.has(name) && ((origin==="https://raw.githubusercontent.com" && name==="fixture.json") ||
-            (origin==="https://ipfs.6529.io" && pathname==="/ipfs/"+fixture.folder+"/"+name))) {
+            (origin==="https://ipfs.6529.io" && pathname==="/ipfs/"+sample.folder+"/"+name))) {
           downloads.push(name);
-          return r.fulfill({headers:{"access-control-allow-origin":"*"},body:files.get(name)});
+          return r.fulfill({headers:{"access-control-allow-origin":"*"},body:files.get(name)??Buffer.alloc(sample.files[0].bytes,0xa5)});
         }
         blocked.push(origin+pathname);
         return r.abort();
@@ -217,5 +234,136 @@ test("even a signed relay event cannot add unknown or restricted builds",async({
   const receiver=await pool.visit();
   await expect(receiver.locator('#poolQueue .poolRow[data-name="fixture"]')).toHaveCount(1);
   await expect(receiver.locator("#poolQueue .poolRow")).toHaveCount(1);
+  expect(pool.downloads).toEqual([]);
+});
+
+test("two profiles retrieve a complete folder directly and a third validates the receipt",async({pool})=>{
+  const provider=await pool.visit("/#pool",true,true);
+  const host=await volunteer(provider);
+  const reader=await pool.visit("/#pool",true,true);
+  await request(reader,fixture.name);
+  await expect(host.locator("#checkInfo")).toContainText("Ready for direct checks");
+  const path="/#preservation/fixture";
+  await reader.goto(path);
+  const row=reader.locator('.preservationRow[data-name="fixture"]');
+  await expect(row.locator(".preservationLevel")).toHaveText("At risk");
+  await expect(row.locator(".checkPeer")).toBeVisible();
+  await row.locator(".checkPeer").click();
+  await expect(reader.locator("#modal")).toContainText("26,001,684 bytes");
+  expect(pool.relay.published.some(e=>e.tags[1][1]==="repo-ing-rtc-v1")).toBe(false);
+  await reader.locator("#startCheck").click();
+  await expect(reader.locator("#checkResult")).toContainText("Retrieval verified",{timeout:18000});
+  await expect(reader.locator("#checkResult")).toContainText("29 blocks");
+  await reader.locator("#startCheck").click();
+  await expect(row.locator(".preservationLevel")).toHaveText("Vulnerable");
+  await reader.close();
+  const observer=await pool.visit(path,false,true);
+  await expect(observer.locator("#preservationCoverage")).toHaveText("1 of 269 builds checked");
+  await observer.locator(".checkEvidence summary").click();
+  await expect(observer.locator(".checkEvidence")).toContainText("26,001,684 bytes");
+  const checks=pool.relay.published.filter(e=>e.content.startsWith('["checked"'));
+  expect(new Set(checks.map(e=>e.id)).size).toBe(1);
+  expect(pool.relay.published.every(e=>!e.content.includes("a=candidate"))).toBe(true);
+  expect(pool.downloads.slice().sort()).toEqual(["README.txt","fixture.bin","fixture.json"]);
+  await host.locator("#stopHost").click();
+  await expect(host.locator("#sessionResult")).toContainText("cleared");
+  await expect(observer.locator("#preservationCoverage")).toHaveText("0 of 269 builds checked");
+  await expect(observer.locator(".checkPeer")).toHaveCount(0);
+});
+
+test("dashboard searches the public catalog and never starts a transfer or publication on navigation",async({pool})=>{
+  const page=await pool.visit("/#preservation");
+  await expect(page.locator("#preservationCoverage")).toHaveText("0 of 269 builds checked");
+  await expect(page.locator(".preservationMetric strong")).toHaveText(["269","0","0","0"]);
+  await page.keyboard.press("/");
+  await expect(page.locator("#preservationSearch")).toBeFocused();
+  await page.locator("#preservationSearch").fill("Offline fixture");
+  await expect(page.locator(".preservationRow")).toHaveCount(1);
+  await page.locator(".preservationRow h3 a").click();
+  await expect(page).toHaveURL(/#preservation\/fixture$/);
+  await expect(page.locator(".checkPeer")).toHaveCount(0);
+  for (const width of [320,375,670,740,985,1280]) {
+    await page.setViewportSize({width,height:820});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await page.locator('.preservationMetric[data-level="1"]').click();
+  await expect(page.locator(".preservationRow")).toHaveCount(0);
+  await page.locator(".preservationCount button").click();
+  await page.locator('#preservationList [data-name="fixture"] .requestBuild').click();
+  await expect(page.locator("#poolModel")).toHaveValue("fixture");
+  await page.goto("/#preservation/"+restricted);
+  await expect(page.locator(".preservationRow")).toHaveCount(0);
+  await expect(page.locator("iframe")).toHaveCount(0);
+  expect(pool.relay.published).toEqual([]);
+  expect(pool.downloads).toEqual([]);
+});
+
+test("the volunteering browser cannot check itself and a stopped reader leaves no receipt",async({pool})=>{
+  const provider=await pool.visit();
+  const host=await volunteer(provider);
+  await request(provider,fixture.name);
+  await expect(host.locator("#checkInfo")).toContainText("Ready");
+  await provider.goto("/#preservation/fixture");
+  await provider.locator(".checkPeer").click();
+  await provider.locator("#startCheck").click();
+  await expect(provider.locator("#checkResult")).toContainText("Use a separate device");
+  expect(pool.relay.published.filter(e=>e.tags[1][1]==="repo-ing-rtc-v1")).toHaveLength(0);
+  const reader=await pool.visit("/#preservation/fixture");
+  await reader.locator(".checkPeer").click();
+  await reader.locator("#startCheck").click();
+  await expect(reader.locator("#startCheck")).toHaveText("Stop check");
+  await reader.locator("#startCheck").click();
+  await expect(reader.locator("#checkResult")).toContainText("Check stopped");
+  await host.locator("#stopHost").click();
+  await expect(host.locator("#sessionResult")).toContainText("cleared");
+  expect(pool.relay.published.filter(e=>e.content.startsWith('["checked"'))).toHaveLength(0);
+  expect(pool.downloads.slice().sort()).toEqual(["README.txt","fixture.bin","fixture.json"]);
+});
+
+test("corrupt data over a direct channel fails closed without retrying a gateway",async({pool})=>{
+  const provider=await pool.visit("/#pool",true);
+  const host=await volunteer(provider);
+  await request(provider,fixture.name);
+  await expect(host.locator("#checkInfo")).toContainText("Ready");
+  await host.evaluate(()=>{
+    const send=RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send=function(data){
+      if (data instanceof Uint8Array && data.length===16384) {
+        data=data.slice();
+        data[0]^=1;
+      }
+      return send.call(this,data);
+    };
+  });
+  const reader=await pool.visit("/#preservation/fixture",true);
+  await reader.locator(".checkPeer").click();
+  await reader.locator("#startCheck").click();
+  await expect(reader.locator("#checkResult")).toContainText("CID mismatch",{timeout:15000});
+  await expect(reader.locator("#preservationCoverage")).toHaveText("0 of 269 builds checked");
+  expect(pool.relay.published.filter(e=>e.content.startsWith('["checked"'))).toHaveLength(0);
+  expect(pool.downloads.slice().sort()).toEqual(["README.txt","fixture.bin","fixture.json"]);
+  await host.locator("#stopHost").click();
+  await expect(host.locator("#sessionResult")).toContainText("cleared");
+});
+
+test("the dashboard counts each checked key once and shows unavailable on relay loss",async({pool})=>{
+  const page=await pool.visit("/#preservation/fixture");
+  await expect(page.locator("#preservationStatus")).toContainText("connected");
+  // Render-only snapshots exercise every score without publishing a check.
+  const snapshots=await page.evaluate(async item=>{
+    const {createDashboard}=await import("./preservation-view.js?v=8");
+    const render=createDashboard([{...item,publisher:"Example",title:"Fixture",format:"Test",search:"fixture"}],()=>{});
+    const now=Math.floor(Date.now()/1000);
+    const reports=["a","b","c"].map(pubkey=>({pubkey,name:item.name,state:"verified",checkable:true,created:now}));
+    const receipts=reports.map(({name,pubkey})=>({name,host:pubkey,verifier:"d",created:now,bytes:1048621,blocks:6}));
+    receipts.push(receipts[0]);
+    return [0,1,2,3,4,-1].map(n=>{
+      render({ready:n<0?0:1,online:1,requests:[],reports,receipts:receipts.slice(0,n)},item.name);
+      return [document.querySelector(".preservationLevel").textContent,document.querySelector(".preservationHealth small")?.textContent || ""];
+    });
+  },fixture);
+  expect(snapshots).toEqual([["At risk","0 checked hosts"],["Vulnerable","1 checked host"],
+    ["Replicated","2 checked hosts"],["Resilient","3 checked hosts"],["Resilient","3 checked hosts"],["Unavailable",""]]);
+  expect(pool.relay.published).toEqual([]);
   expect(pool.downloads).toEqual([]);
 });

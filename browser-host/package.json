@@ -9,12 +9,14 @@
   "dependencies": {
     "@helia/bitswap": "4.0.22",
     "@helia/libp2p": "2.2.0",
+    "@ipld/dag-pb": "4.2.0",
     "@libp2p/kad-dht": "16.4.14",
     "@multiformats/multiaddr": "13.0.3",
     "@noble/curves": "2.5.0",
     "@noble/hashes": "2.5.0",
     "blockstore-idb": "4.0.1",
     "helia": "7.2.1",
+    "ipfs-unixfs": "13.1.4",
     "ipfs-unixfs-importer": "17.1.1",
     "multiformats": "14.0.8"
   },

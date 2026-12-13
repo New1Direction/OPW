@@ -1,6 +1,6 @@
 import { $ } from "./ui.js";
 import { amount } from "./archive.js";
-import { describe, isSupported, ownSession } from "./host-runtime.js?v=7";
+import { describe, isSupported, ownSession } from "./host-runtime.js?v=8";
 
 // A link, reload, restored session or embedded page must never start hosting.
 // Accept one live handoff from the exact catalog window. No URL or saved IDs.
@@ -65,7 +65,7 @@ async function host({items,bytes,light,pool=false},port) {
       send({...event,title});
     };
     if (pool) {
-      const {volunteer}=await import("./pool-volunteer.js");
+      const {volunteer}=await import("./pool-volunteer.js?v=8");
       await volunteer(items,bytes,control.signal,update);
     } else await ownSession(items,bytes,control.signal,update);
     result("Stopped. Temporary hosting files cleared.");
